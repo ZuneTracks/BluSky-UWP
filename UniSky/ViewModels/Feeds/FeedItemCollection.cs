@@ -118,10 +118,14 @@ public class FeedItemCollection : ObservableCollection<PostViewModel>, ISupportI
     }
 
     // Reposts of an already loaded post count as new items.
+    // The pinned copy sits above the normal one, so keep their keys apart.
     private static string GetKey(FeedViewPost item)
-        => item.Reason is ReasonRepost repost
-            ? $"{item.Post.Uri}|{repost.By?.Did}"
-            : item.Post.Uri?.ToString();
+        => item.Reason switch
+        {
+            ReasonRepost repost => $"{item.Post.Uri}|{repost.By?.Did}",
+            ReasonPin => $"{item.Post.Uri}|pin",
+            _ => item.Post.Uri?.ToString()
+        };
 
     private async Task<(List<FeedViewPost> posts, string cursor)> FetchAsync(int count, string cursor)
     {
@@ -148,7 +152,7 @@ public class FeedItemCollection : ObservableCollection<PostViewModel>, ISupportI
                 }
             case FeedType.Author:
                 {
-                    var list = (await service.GetAuthorFeedAsync(did, filter: filterType, limit: count, cursor: cursor)
+                    var list = (await service.GetAuthorFeedAsync(did, filter: filterType, limit: count, cursor: cursor, includePins: filterType == "posts_no_replies")
                         .ConfigureAwait(false))
                         .HandleResult();
 
@@ -205,7 +209,7 @@ public class FeedItemCollection : ObservableCollection<PostViewModel>, ISupportI
                         continue;
                     }
 
-                    if (item.Reply is { Parent: PostView } && item.Reason is not ReasonRepost)
+                    if (item.Reply is { Parent: PostView } && item.Reason is not ReasonRepost and not ReasonPin)
                     {
                         var reply = item.Reply;
 

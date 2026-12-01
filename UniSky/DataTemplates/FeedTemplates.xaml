@@ -682,6 +682,29 @@
                     </TextBlock>
                 </Grid>
 
+                <Grid x:Name="PinnedContainer"
+                      x:Load="{x:Bind IsPinned}"
+                      x:Phase="1"
+                      Margin="34,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Viewbox Height="12">
+                        <TextBlock Foreground="{ThemeResource ApplicationSecondaryForegroundThemeBrush}"
+                                   FontFamily="{ThemeResource SymbolThemeFontFamily}">&#xE718;</TextBlock>
+                    </Viewbox>
+
+                    <TextBlock Grid.Column="1"
+                               Text="Pinned"
+                               Foreground="{ThemeResource ApplicationSecondaryForegroundThemeBrush}"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Margin="8,0"
+                               MaxLines="1"/>
+                </Grid>
+
                 <Grid x:Name="ReplyContainer"
                       x:Load="{x:Bind ShowReplyContainer}"
                       x:Phase="1"

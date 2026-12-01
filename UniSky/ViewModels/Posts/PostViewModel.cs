@@ -78,6 +78,8 @@ public partial class PostViewModel : ViewModelBase, IRoutable
     [ObservableProperty]
     private ProfileViewModel retweetedBy;
     [ObservableProperty]
+    private bool isPinned;
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowReplyContainer))]
     private ProfileViewModel replyTo;
 
@@ -164,6 +166,8 @@ public partial class PostViewModel : ViewModelBase, IRoutable
         {
             RetweetedBy = new ProfileViewModel(navigation, by);
         }
+
+        IsPinned = feedPost.Reason is ReasonPin;
 
         if (feedPost.Reply is ReplyRef { Parent: PostView { Author: ProfileViewBasic { } author } })
         {

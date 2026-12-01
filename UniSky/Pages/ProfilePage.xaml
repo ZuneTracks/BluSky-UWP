@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="UniSky.Pages.ProfilePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,6 +9,7 @@
     xmlns:converters="using:UniSky.Converters"
     xmlns:extensions="using:UniSky.Extensions"
     xmlns:labels="using:UniSky.Controls.Labels"
+    xmlns:unisky="using:UniSky.Controls"
     xmlns:controls="using:Microsoft.Toolkit.Uwp.UI.Controls"
     xmlns:mux="using:Microsoft.UI.Xaml.Controls"
     xmlns:ui="using:Microsoft.Toolkit.Uwp.UI"
@@ -196,13 +197,34 @@
                                 Grid.Row="2"
                                 Grid.ColumnSpan="3"
                                 Canvas.ZIndex="-1">
-                        <TextBlock Text="{Binding Bio}"
-                                   Style="{ThemeResource BodyTextBlockStyle}"
-                                   FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                   Margin="12,0,12,8"
-                                   TextWrapping="Wrap"
-                                   IsTextSelectionEnabled="True"
-                                   IsHitTestVisible="False"/>
+                        <unisky:FacetTextBlock Inlines="{Binding BioInlines}"
+                                                 FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                                 FontSize="15"
+                                                 Margin="12,0,12,8"
+                                                 Visibility="{Binding Bio, Converter={StaticResource VisibilityConverter}}"
+                                                 IsTextSelectionEnabled="True"/>
+
+                        <HyperlinkButton x:Name="WebsiteChip"
+                                         x:Load="{x:Bind ViewModel.HasWebsite, Mode=OneWay}"
+                                         NavigateUri="{x:Bind ViewModel.Website, Mode=OneWay}"
+                                         ToolTipService.ToolTip="{x:Bind ViewModel.Website, Mode=OneWay}"
+                                         Margin="12,0,12,8"
+                                         Padding="10,4"
+                                         BorderThickness="1"
+                                         BorderBrush="{ThemeResource SystemControlRevealSeparatorBrush}"
+                                         w1809:CornerRadius="14">
+                            <StackPanel Orientation="Horizontal">
+                                <FontIcon Glyph="&#xE71B;"
+                                          FontSize="12"
+                                          Margin="0,0,6,0"
+                                          VerticalAlignment="Center"/>
+                                <TextBlock Text="{x:Bind ViewModel.WebsiteText, Mode=OneWay}"
+                                           FontSize="13"
+                                           MaxLines="1"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </HyperlinkButton>
 
                         <labels:LabelsControl Labels="{x:Bind ViewModel.Labels, Mode=OneWay}"
                                               Margin="12,0,12,8"/>
