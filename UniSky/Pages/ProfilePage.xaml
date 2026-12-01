@@ -135,7 +135,21 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
+                            <Border x:Name="FollowsYouBadge"
+                                    x:Load="{x:Bind ViewModel.FollowsYou, Mode=OneWay}"
+                                    Grid.Column="2"
+                                    Margin="8,0,0,0"
+                                    Padding="6,1"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource SystemControlBackgroundBaseLowBrush}"
+                                    w1809:CornerRadius="4"
+                                    IsHitTestVisible="False">
+                                <TextBlock Text="Follows you"
+                                           FontSize="12"
+                                           FontFamily="{ThemeResource ContentControlThemeFontFamily}"/>
+                            </Border>
                             <TextBlock Style="{ThemeResource BaseTextBlockStyle}" 
                                        FontFamily="{ThemeResource ContentControlThemeFontFamily}"
                                        Text="{Binding Handle}"
@@ -169,12 +183,20 @@
                         </TextBlock>
 
                         <StackPanel x:Name="ProfileActions"
-                                    x:Load="{x:Bind converters:Static.Not(ViewModel.IsMe), Mode=OneWay}"
                                     Orientation="Horizontal"
                                     Grid.Column="1"
                                     Grid.RowSpan="2"
                                     VerticalAlignment="Center">
+                            <Button x:Name="EditProfileButton"
+                                    x:Load="{x:Bind ViewModel.IsMe, Mode=OneWay}"
+                                    Style="{ThemeResource ButtonRevealStyle}"
+                                    Command="{x:Bind ViewModel.EditProfileCommand}"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="Edit profile" Margin="8,0"/>
+                            </Button>
                             <Button x:Name="AddToListButton"
+                                    x:Load="{x:Bind ViewModel.IsNotMe, Mode=OneWay}"
                                     Style="{ThemeResource ButtonRevealStyle}"
                                     Margin="0,0,6,0"
                                     VerticalAlignment="Stretch"
@@ -184,10 +206,63 @@
                                 <SymbolIcon Symbol="Bullets"/>
                             </Button>
                             <Button x:Name="FollowButton"
+                                    x:Load="{x:Bind ViewModel.IsNotMe, Mode=OneWay}"
                                     Style="{ThemeResource AccentButtonStyle}"
                                     Command="{Binding FollowCommand}"
                                     VerticalAlignment="Center">
                                 <TextBlock Text="{Binding FollowButtonText}" Margin="8,0"/>
+                            </Button>
+                            <Button x:Name="MoreButton"
+                                    Style="{ThemeResource ButtonRevealStyle}"
+                                    Margin="6,0,0,0"
+                                    VerticalAlignment="Stretch"
+                                    AutomationProperties.Name="More options"
+                                    ToolTipService.ToolTip="More options">
+                                <FontIcon Glyph="&#xE712;" FontSize="16"/>
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="Bottom">
+                                        <MenuFlyoutItem Text="Copy link to profile"
+                                                        Command="{x:Bind ViewModel.CopyLinkCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE71B;"/>
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="Share"
+                                                        Command="{x:Bind ViewModel.ShareCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE72D;"/>
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="Search posts"
+                                                        Command="{x:Bind ViewModel.SearchPostsCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE721;"/>
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator Visibility="{x:Bind ViewModel.IsNotMe, Mode=OneWay}"/>
+                                        <MenuFlyoutItem Text="{x:Bind ViewModel.MuteText, Mode=OneWay}"
+                                                        Visibility="{x:Bind ViewModel.IsNotMe, Mode=OneWay}"
+                                                        Command="{x:Bind ViewModel.ToggleMuteCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE74F;"/>
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="{x:Bind ViewModel.BlockText, Mode=OneWay}"
+                                                        Visibility="{x:Bind ViewModel.IsNotMe, Mode=OneWay}"
+                                                        Command="{x:Bind ViewModel.ToggleBlockCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8F8;"/>
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="Report account"
+                                                        Visibility="{x:Bind ViewModel.IsNotMe, Mode=OneWay}"
+                                                        Command="{x:Bind ViewModel.ReportCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE7BA;"/>
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </Button.Flyout>
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -261,6 +336,10 @@
                           Padding="8,2"
                           BorderBrush="{ThemeResource SystemControlRevealSeparatorBrush}"
                           extensions:Hairline.BorderThickness="0,1,0,0">
+                        <ScrollViewer HorizontalScrollMode="Enabled"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollMode="Disabled"
+                                      VerticalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding Feeds}" >
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -281,6 +360,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </ScrollViewer>
                     </Grid>
 
                     <Grid x:Name="ScrolledDisplayNameContainer"

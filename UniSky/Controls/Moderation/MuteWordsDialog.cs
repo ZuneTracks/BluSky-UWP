@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -25,7 +25,7 @@ internal static class MuteWordsDialog
         ("30 days", TimeSpan.FromDays(30)),
     ];
 
-    public static async Task ShowAsync()
+    public static async Task ShowAsync(string initialWord = null, bool tagsOnly = false)
     {
         var moderation = ServiceContainer.Default.GetRequiredService<IModerationService>();
 
@@ -33,7 +33,8 @@ internal static class MuteWordsDialog
         {
             Header = "Word or tag to mute",
             PlaceholderText = "Enter a word or tag",
-            MaxLength = 100
+            MaxLength = 100,
+            Text = Sanitize(initialWord)
         };
 
         var duration = new ComboBox
@@ -54,7 +55,7 @@ internal static class MuteWordsDialog
         };
         target.Items.Add("Text & tags");
         target.Items.Add("Tags only");
-        target.SelectedIndex = 0;
+        target.SelectedIndex = tagsOnly ? 1 : 0;
 
         var excludeFollowing = new CheckBox
         {
@@ -65,7 +66,7 @@ internal static class MuteWordsDialog
         var add = new Button
         {
             Content = "Add",
-            IsEnabled = false,
+            IsEnabled = Sanitize(initialWord).Length > 0,
             Margin = new Thickness(0, 8, 0, 0)
         };
 

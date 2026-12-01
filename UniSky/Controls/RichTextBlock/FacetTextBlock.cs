@@ -186,6 +186,15 @@ public sealed class FacetTextBlock : Control
             flyout.Items.Add(byUser);
         }
 
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var mute = new MenuFlyoutItem()
+        {
+            Text = $"Mute {hashtag}",
+            Icon = new FontIcon() { Glyph = "\uE74F" }
+        };
+        mute.Click += async (_, _) => await UniSky.Controls.Moderation.MuteWordsDialog.ShowAsync(tag, tagsOnly: true);
+        flyout.Items.Add(mute);
+
         var position = new Point(0, 0);
         try
         {

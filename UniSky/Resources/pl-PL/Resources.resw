@@ -134,6 +134,15 @@
   <data name="Feed_Replies" xml:space="preserve">
     <value>Posty &amp; Odpowiedzi</value>
   </data>
+  <data name="Feed_Videos" xml:space="preserve">
+    <value>Wideo</value>
+  </data>
+  <data name="Feed_Likes" xml:space="preserve">
+    <value>Polubienia</value>
+  </data>
+  <data name="Profile_FollowBack" xml:space="preserve">
+    <value>Obserwuj również</value>
+  </data>
   <data name="Feed_Media" xml:space="preserve">
     <value>Media</value>
   </data>

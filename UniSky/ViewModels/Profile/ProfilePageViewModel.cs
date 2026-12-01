@@ -8,6 +8,13 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FishyFlip.Lexicon.App.Bsky.Graph;
+using FishyFlip.Lexicon.Com.Atproto.Admin;
+using UniSky.Controls.Lists;
+using UniSky.Controls.Moderation;
+using UniSky.Controls.ProfileEditing;
+using Windows.ApplicationModel.DataTransfer;
 using FishyFlip;
 using FishyFlip.Lexicon;
 using FishyFlip.Lexicon.App.Bsky.Actor;
@@ -104,14 +111,8 @@ public partial class ProfilePageViewModel : ProfileViewModel
             Populate(detailed);
         }
 
-        Feeds =
-        [
-            new ProfileFeedViewModel(this, "posts_no_replies", profile, protocol),
-            new ProfileFeedViewModel(this, "posts_with_replies", profile, protocol),
-            new ProfileFeedViewModel(this, "posts_with_media", profile, protocol)
-        ];
-
-        SelectedFeed = Feeds[0];
+        Feeds = [];
+        AddFeeds(profile, protocol);
 
         Task.Run(LoadAsync);
     }
@@ -141,13 +142,7 @@ public partial class ProfilePageViewModel : ProfileViewModel
             syncContext.Post(() =>
             {
                 if (Feeds.Count == 0)
-                {
-                    Feeds.Add(new ProfileFeedViewModel(this, "posts_no_replies", profile, protocol));
-                    Feeds.Add(new ProfileFeedViewModel(this, "posts_with_replies", profile, protocol));
-                    Feeds.Add(new ProfileFeedViewModel(this, "posts_with_media", profile, protocol));
-
-                    SelectedFeed = Feeds[0];
-                }
+                    AddFeeds(profile, protocol);
 
                 Populate(profile);
             });
@@ -162,6 +157,174 @@ public partial class ProfilePageViewModel : ProfileViewModel
         {
             this.SetErrored(ex);
         }
+    }
+
+    private void AddFeeds(ATObject profile, IProtocolService protocol)
+    {
+        Feeds.Add(new ProfileFeedViewModel(this, "posts_no_replies", profile, protocol));
+        Feeds.Add(new ProfileFeedViewModel(this, "posts_with_replies", profile, protocol));
+        Feeds.Add(new ProfileFeedViewModel(this, "posts_with_media", profile, protocol));
+        Feeds.Add(new ProfileFeedViewModel(this, "posts_with_video", profile, protocol));
+
+        // Only your own likes are visible to you.
+        var did = profile switch
+        {
+            ProfileViewDetailed detailed => detailed.Did,
+            ProfileView view => view.Did,
+            ProfileViewBasic basic => basic.Did,
+            _ => null
+        };
+        if (did != null && did.ToString() == protocol.Protocol.Session?.Did?.ToString())
+            Feeds.Add(new ProfileFeedViewModel(this, "likes", profile, protocol));
+
+        SelectedFeed = Feeds[0];
+    }
+
+    public bool IsNotMe
+        => !IsMe;
+
+    public string MuteText
+        => IsMuted ? "Unmute account" : "Mute account";
+
+    public string BlockText
+        => IsBlocking ? "Unblock account" : "Block account";
+
+    private string ProfileUrl
+    {
+        get
+        {
+            var handle = Handle?.TrimStart('@');
+            var actor = !string.IsNullOrEmpty(handle) && handle.Contains(".") && !handle.Contains(" ") ? handle : Did?.ToString();
+            return "https://bsky.app/profile/" + actor;
+        }
+    }
+
+    [RelayCommand]
+    private void CopyLink()
+    {
+        var url = ProfileUrl;
+        var package = new DataPackage();
+        package.SetWebLink(new Uri(url));
+        package.SetText(url);
+        Clipboard.SetContent(package);
+    }
+
+    [RelayCommand]
+    private void Share()
+    {
+        var manager = DataTransferManager.GetForCurrentView();
+        void OnDataRequested(DataTransferManager sender, DataRequestedEventArgs args)
+        {
+            manager.DataRequested -= OnDataRequested;
+            args.Request.Data.Properties.Title = Name ?? Handle;
+            args.Request.Data.SetWebLink(new Uri(ProfileUrl));
+            args.Request.Data.SetText(ProfileUrl);
+        }
+
+        manager.DataRequested += OnDataRequested;
+        DataTransferManager.ShowShareUI();
+    }
+
+    [RelayCommand]
+    private void SearchPosts()
+    {
+        var handle = Handle?.TrimStart('@');
+        var actor = !string.IsNullOrEmpty(handle) && handle.Contains(".") && !handle.Contains(" ") ? handle : Did?.ToString();
+        Navigate(new NavigationRequest(NavigationRoute.Search("from:" + actor)));
+    }
+
+    [RelayCommand]
+    private async Task ToggleMuteAsync()
+    {
+        if (Did is not ATDid did || IsMe)
+            return;
+
+        var mute = !IsMuted;
+        try
+        {
+            var protocol = ServiceContainer.Scoped.GetRequiredService<IProtocolService>().Protocol;
+            if (mute)
+                _ = (await protocol.Graph.MuteActorAsync(did)).HandleResult();
+            else
+                _ = (await protocol.Graph.UnmuteActorAsync(did)).HandleResult();
+
+            IsMuted = mute;
+        }
+        catch (Exception ex)
+        {
+            await ListDialogs.ShowErrorAsync(mute ? "Couldn't mute account" : "Couldn't unmute account", ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleBlockAsync()
+    {
+        if (Did is not ATDid did || IsMe)
+            return;
+
+        var block = !IsBlocking;
+        if (block && !await ListDialogs.ConfirmAsync("Block account?",
+            "Blocked accounts can't reply in your threads, mention you, or interact with you. You won't see their content.",
+            "Block"))
+            return;
+
+        try
+        {
+            var protocol = ServiceContainer.Scoped.GetRequiredService<IProtocolService>().Protocol;
+            if (block)
+            {
+                blockUri = (await protocol.CreateBlockAsync(did, DateTime.UtcNow)).HandleResult()?.Uri;
+            }
+            else
+            {
+                if (blockUri == null)
+                    return;
+
+                _ = (await protocol.DeleteBlockAsync(protocol.Session.Did, blockUri.Rkey)).HandleResult();
+                blockUri = null;
+            }
+
+            IsBlocking = block;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            await ListDialogs.ShowErrorAsync(block ? "Couldn't block account" : "Couldn't unblock account", ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReportAsync()
+    {
+        if (Did is not ATDid did || IsMe)
+            return;
+
+        var report = await ReportPostDialog.ShowAsync("account");
+        if (report == null)
+            return;
+
+        try
+        {
+            var protocol = ServiceContainer.Scoped.GetRequiredService<IProtocolService>().Protocol;
+            _ = (await protocol.Moderation.CreateReportAsync(report.ReasonType, new RepoRef(did), report.Details))
+                .HandleResult();
+
+            await ReportPostDialog.ShowSubmittedAsync();
+        }
+        catch (Exception ex)
+        {
+            await ListDialogs.ShowErrorAsync("Couldn't send report", ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task EditProfileAsync()
+    {
+        if (!IsMe)
+            return;
+
+        if (await EditProfileDialog.ShowAsync())
+            await RefreshAsync();
     }
 
     private void Populate(ProfileViewDetailed profile)
@@ -343,6 +506,13 @@ public partial class ProfilePageViewModel : ProfileViewModel
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+
+        if (e.PropertyName == nameof(IsMe))
+            OnPropertyChanged(nameof(IsNotMe));
+        else if (e.PropertyName == nameof(IsMuted))
+            OnPropertyChanged(nameof(MuteText));
+        else if (e.PropertyName == nameof(IsBlocking))
+            OnPropertyChanged(nameof(BlockText));
 
         if (e.PropertyName == nameof(Bio))
         {

@@ -150,6 +150,14 @@ public class FeedItemCollection : ObservableCollection<PostViewModel>, ISupportI
                     // BUGBUG: ^^
                     return (list.Feed, HttpUtility.UrlEncode(list.Cursor));
                 }
+            case FeedType.Author when filterType == "likes":
+                {
+                    var list = (await service.Feed.GetActorLikesAsync(did, limit: count, cursor: cursor)
+                        .ConfigureAwait(false))
+                        .HandleResult();
+
+                    return (list.Feed, HttpUtility.UrlEncode(list.Cursor));
+                }
             case FeedType.Author:
                 {
                     var list = (await service.GetAuthorFeedAsync(did, filter: filterType, limit: count, cursor: cursor, includePins: filterType == "posts_no_replies")

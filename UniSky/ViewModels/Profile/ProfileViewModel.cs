@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -58,7 +58,16 @@ public partial class ProfileViewModel : ViewModelBase, IRoutable
     private bool isFollowing;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMutual))]
+    [NotifyPropertyChangedFor(nameof(FollowButtonText))]
     private bool followsYou;
+
+    [ObservableProperty]
+    private bool isMuted;
+    [ObservableProperty]
+    private bool isBlocking;
+
+    protected ATUri followUri;
+    protected ATUri blockUri;
 
     [ObservableProperty]
     private bool isMe;
@@ -69,7 +78,7 @@ public partial class ProfileViewModel : ViewModelBase, IRoutable
     public bool IsMutual
         => IsFollowing && FollowsYou;
     public string FollowButtonText
-        => strings.GetString(IsFollowing ? "Profile_Following" : "Profile_Follow");
+        => strings.GetString(IsFollowing ? "Profile_Following" : FollowsYou ? "Profile_FollowBack" : "Profile_Follow");
 
     public ProfileViewModel()
         : this((INavigationContext)null)
@@ -197,17 +206,36 @@ public partial class ProfileViewModel : ViewModelBase, IRoutable
     [RelayCommand]
     private async Task FollowAsync()
     {
-        if (IsFollowing || this.id is not ATDid did)
+        if (this.id is not ATDid did)
             return;
 
         var protocol = ServiceContainer.Default.GetRequiredService<IProtocolService>()
             .Protocol;
 
-        var follow = await protocol.CreateFollowAsync(new Follow(did, DateTime.UtcNow))
-            .ConfigureAwait(false);
+        if (IsFollowing)
+        {
+            if (followUri == null)
+                return;
+
+            var unfollow = await protocol.DeleteFollowAsync(protocol.Session.Did, followUri.Rkey);
+            unfollow.Switch(
+                output =>
+                {
+                    followUri = null;
+                    IsFollowing = false;
+                },
+                SetErrored);
+            return;
+        }
+
+        var follow = await protocol.CreateFollowAsync(new Follow(did, DateTime.UtcNow));
 
         follow.Switch(
-            output => IsFollowing = true,
+            output =>
+            {
+                followUri = output?.Uri;
+                IsFollowing = true;
+            },
             SetErrored);
     }
 
@@ -230,8 +258,12 @@ public partial class ProfileViewModel : ViewModelBase, IRoutable
 
         if (viewerState is ViewerState viewer)
         {
+            this.followUri = viewer.Following;
+            this.blockUri = viewer.Blocking;
             this.IsFollowing = viewer.Following != null;
             this.FollowsYou = viewer.FollowedBy != null;
+            this.IsMuted = viewer.Muted == true;
+            this.IsBlocking = viewer.Blocking != null;
         }
 
         this.AvatarUrl = urlService.ProcessCdnUrl(avatar);

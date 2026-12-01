@@ -28,6 +28,8 @@ public partial class ProfileFeedViewModel : FeedViewModel
             "posts_no_replies" => resources.GetString("Feed_Posts"),
             "posts_with_replies" => resources.GetString("Feed_Replies"),
             "posts_with_media" => resources.GetString("Feed_Media"),
+            "posts_with_video" => resources.GetString("Feed_Videos"),
+            "likes" => resources.GetString("Feed_Likes"),
             "posts_and_author_threads" => throw new NotImplementedException(),
             _ => throw new NotImplementedException(),
         };
