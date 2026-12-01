@@ -123,6 +123,7 @@
                     <controls:FacetTextBlock x:Name="MainContent"
                                             x:Load="{x:Bind converters:Static.NotNullOrWhiteSpace(Text)}"
                                             Inlines="{x:Bind RichText.Facets}"
+                                            AuthorHandle="{x:Bind Author.Handle}"
                                             FontSize="16"
                                             TextWrapping="Wrap"
                                             IsTextSelectionEnabled="True"

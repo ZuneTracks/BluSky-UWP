@@ -32,7 +32,8 @@ public sealed partial class SearchPage : Page, IScrollToTop
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        this.SearchBox.Focus(FocusState.Keyboard);
+        if (string.IsNullOrEmpty(SearchBox.Text))
+            this.SearchBox.Focus(FocusState.Keyboard);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -45,6 +46,24 @@ public sealed partial class SearchPage : Page, IScrollToTop
 
         if (this.ViewModel == null)
             this.DataContext = this.ViewModel = ActivatorUtilities.CreateInstance<SearchPageViewModel>(ServiceContainer.Scoped, NavigationScopeHost.FindFor(this.Frame));
+
+        var query = GetQuery((e.Parameter as NavigationRequest)?.Route);
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            SearchBox.Text = query;
+            ViewModel.DoQuery(query);
+        }
+    }
+
+    private static string GetQuery(NavigationRoute route)
+    {
+        if (route?.Kind == RouteKinds.Tag && route.Segments.Count > 0)
+            return "#" + route.Segments[0].TrimStart('#');
+
+        if (route?.Kind == RouteKinds.Search && route.Query.TryGetValue("q", out var q))
+            return q;
+
+        return null;
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)

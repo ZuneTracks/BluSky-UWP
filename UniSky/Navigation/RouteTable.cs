@@ -16,6 +16,9 @@ internal class RouteTable : IRouteTable
         Map(RouteKinds.Post, typeof(ThreadPage));
         Map(RouteKinds.Feed, typeof(FeedsPage));
         Map(RouteKinds.List, typeof(ListPage));
+        // Searches with a query (and hashtags) open a results page in the current tab.
+        Map(RouteKinds.Search, typeof(SearchPage));
+        Map(RouteKinds.Tag, typeof(SearchPage));
     }
 
     public void Map(string kind, Type pageType)

@@ -155,7 +155,7 @@ public partial class HomeViewModel : ViewModelBase
         {
             RouteKinds.Home => HomePages.Home,
             RouteKinds.Feed => HomePages.Home,
-            RouteKinds.Search => HomePages.Search,
+            RouteKinds.Search when !args.Request.Route.Query.TryGetValue("q", out var q) || string.IsNullOrWhiteSpace(q) => HomePages.Search,
             RouteKinds.Notifications => HomePages.Notifications,
             RouteKinds.Bookmarks => HomePages.Bookmarks,
             _ => null

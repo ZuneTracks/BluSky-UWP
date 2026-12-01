@@ -198,33 +198,58 @@
                                 Grid.ColumnSpan="3"
                                 Canvas.ZIndex="-1">
                         <unisky:FacetTextBlock Inlines="{Binding BioInlines}"
+                                                 AuthorHandle="{Binding Handle}"
                                                  FontFamily="{ThemeResource ContentControlThemeFontFamily}"
                                                  FontSize="15"
                                                  Margin="12,0,12,8"
                                                  Visibility="{Binding Bio, Converter={StaticResource VisibilityConverter}}"
                                                  IsTextSelectionEnabled="True"/>
 
-                        <HyperlinkButton x:Name="WebsiteChip"
-                                         x:Load="{x:Bind ViewModel.HasWebsite, Mode=OneWay}"
-                                         NavigateUri="{x:Bind ViewModel.Website, Mode=OneWay}"
-                                         ToolTipService.ToolTip="{x:Bind ViewModel.Website, Mode=OneWay}"
-                                         Margin="12,0,12,8"
-                                         Padding="10,4"
-                                         BorderThickness="1"
-                                         BorderBrush="{ThemeResource SystemControlRevealSeparatorBrush}"
-                                         w1809:CornerRadius="14">
-                            <StackPanel Orientation="Horizontal">
-                                <FontIcon Glyph="&#xE71B;"
-                                          FontSize="12"
-                                          Margin="0,0,6,0"
-                                          VerticalAlignment="Center"/>
-                                <TextBlock Text="{x:Bind ViewModel.WebsiteText, Mode=OneWay}"
-                                           FontSize="13"
-                                           MaxLines="1"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </HyperlinkButton>
+                        <ItemsControl x:Name="LinksList"
+                                      x:Load="{x:Bind ViewModel.HasLinks, Mode=OneWay}"
+                                      ItemsSource="{x:Bind ViewModel.Links}"
+                                      Margin="12,0,12,4"
+                                      IsTabStop="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <controls:WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="profile:ProfileLinkViewModel">
+                                    <HyperlinkButton NavigateUri="{x:Bind Url}"
+                                                     ToolTipService.ToolTip="{x:Bind Url}"
+                                                     Margin="0,0,8,4"
+                                                     Padding="10,4"
+                                                     BorderThickness="1"
+                                                     BorderBrush="{ThemeResource SystemControlRevealSeparatorBrush}"
+                                                     w1809:CornerRadius="14">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="16"
+                                                     Height="16"
+                                                     Margin="0,0,6,0"
+                                                     VerticalAlignment="Center"
+                                                     Visibility="{x:Bind HasIcon}">
+                                                <Ellipse.Fill>
+                                                    <ImageBrush ImageSource="{Binding Icon}"/>
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                            <FontIcon Glyph="&#xE71B;"
+                                                      FontSize="12"
+                                                      Margin="0,0,6,0"
+                                                      VerticalAlignment="Center"
+                                                      Visibility="{x:Bind HasIcon, Converter={StaticResource VisibilityConverter}, ConverterParameter=Invert}"/>
+                                            <TextBlock Text="{x:Bind Title}"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       MaxLines="1"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </HyperlinkButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
                         <labels:LabelsControl Labels="{x:Bind ViewModel.Labels, Mode=OneWay}"
                                               Margin="12,0,12,8"/>

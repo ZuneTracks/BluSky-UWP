@@ -8,6 +8,7 @@ using UniSky.Pages;
 using UniSky.Services;
 using UniSky.Services.Navigation;
 using UniSky.ViewModels.Text;
+using Windows.Foundation;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Documents;
@@ -19,6 +20,21 @@ public sealed class FacetTextBlock : Control
 {
     private static readonly DependencyProperty HyperlinkRouteProperty =
         DependencyProperty.RegisterAttached("HyperlinkRoute", typeof(NavigationRoute), typeof(FacetTextBlock), new PropertyMetadata(null));
+
+    private static readonly DependencyProperty HyperlinkTagProperty =
+        DependencyProperty.RegisterAttached("HyperlinkTag", typeof(string), typeof(FacetTextBlock), new PropertyMetadata(null));
+
+    /// <summary>
+    /// Handle of the text's author, used to offer "posts by user" for hashtags.
+    /// </summary>
+    public string AuthorHandle
+    {
+        get => (string)GetValue(AuthorHandleProperty);
+        set => SetValue(AuthorHandleProperty, value);
+    }
+
+    public static readonly DependencyProperty AuthorHandleProperty =
+        DependencyProperty.Register("AuthorHandle", typeof(string), typeof(FacetTextBlock), new PropertyMetadata(null));
 
     public TextWrapping TextWrapping
     {
@@ -104,8 +120,8 @@ public sealed class FacetTextBlock : Control
                     Inlines = { new Run() { Text = inline.Text } }
                 };
 
-                hyperlink.Click += Hyperlink_Click;
-                hyperlink.SetValue(HyperlinkRouteProperty, NavigationRoute.Tag(tag.Tag));
+                hyperlink.Click += TagHyperlink_Click;
+                hyperlink.SetValue(HyperlinkTagProperty, tag.Tag);
 
                 text.Inlines.Add(hyperlink);
                 continue;
@@ -146,5 +162,43 @@ public sealed class FacetTextBlock : Control
             return;
 
         NavigationScopeHost.FindFor(this)?.Navigate(new NavigationRequest(route));
+    }
+
+    // Like bsky.app, a hashtag offers a choice of searches rather than navigating straight away.
+    private void TagHyperlink_Click(Hyperlink sender, HyperlinkClickEventArgs args)
+    {
+        if (sender.GetValue(HyperlinkTagProperty) is not string tag ||
+            this.FindDescendantByName("PART_TextBlock") is not TextBlock text)
+            return;
+
+        var hashtag = "#" + tag;
+        var flyout = new MenuFlyout();
+
+        var all = new MenuFlyoutItem() { Text = $"See {hashtag} posts" };
+        all.Click += (_, _) => Search(hashtag);
+        flyout.Items.Add(all);
+
+        var handle = AuthorHandle?.Trim().TrimStart('@');
+        if (!string.IsNullOrEmpty(handle) && handle.Contains(".") && !handle.Contains(" "))
+        {
+            var byUser = new MenuFlyoutItem() { Text = $"See {hashtag} posts by user" };
+            byUser.Click += (_, _) => Search($"{hashtag} from:{handle}");
+            flyout.Items.Add(byUser);
+        }
+
+        var position = new Point(0, 0);
+        try
+        {
+            var rect = sender.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+            position = new Point(rect.X, rect.Bottom);
+        }
+        catch { }
+
+        flyout.ShowAt(text, position);
+    }
+
+    private void Search(string query)
+    {
+        NavigationScopeHost.FindFor(this)?.Navigate(new NavigationRequest(NavigationRoute.Search(query)));
     }
 }

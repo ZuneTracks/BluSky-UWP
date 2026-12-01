@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading.Tasks;
@@ -52,33 +54,19 @@ public partial class ProfilePageViewModel : ProfileViewModel
     [ObservableProperty]
     private IList<FacetInline> bioInlines;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WebsiteText))]
-    [NotifyPropertyChangedFor(nameof(HasWebsite))]
-    [NotifyPropertyChangedFor(nameof(ShowBio))]
-    private Uri website;
+    private static readonly HttpClient linksClient = new HttpClient();
 
     private string bioSource;
+    private Uri website;
+    private IReadOnlyList<ProfileLinkViewModel> profileLinks = [];
 
-    public bool HasWebsite
-        => Website != null;
+    public ObservableCollection<ProfileLinkViewModel> Links { get; } = [];
 
-    // Matches bsky.app: the host without "www." plus any path.
-    public string WebsiteText
-    {
-        get
-        {
-            if (Website == null)
-                return "";
-
-            var host = Website.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? Website.Host.Substring(4) : Website.Host;
-            var path = Website.AbsolutePath == "/" ? "" : Website.AbsolutePath;
-            return host + path;
-        }
-    }
+    public bool HasLinks
+        => Links.Count > 0;
 
     public Visibility ShowBio
-        => !string.IsNullOrWhiteSpace(Bio) || Website != null ? Visibility.Visible : Visibility.Collapsed;
+        => !string.IsNullOrWhiteSpace(Bio) || Links.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public ElementTheme Theme
         => IsLight.HasValue ? IsLight.Value ? ElementTheme.Dark : ElementTheme.Light : ElementTheme.Default;
@@ -164,6 +152,9 @@ public partial class ProfilePageViewModel : ProfileViewModel
                 Populate(profile);
             });
 
+            if (profile.Did != null)
+                _ = LoadLinksAsync(profile.Did);
+
             await CalculateLightnessAsync(profile)
                 .ConfigureAwait(false);
         }
@@ -180,8 +171,65 @@ public partial class ProfilePageViewModel : ProfileViewModel
         this.FollowerCount = (int)profile.FollowersCount;
         this.FollowingCount = (int)profile.FollowsCount;
         this.PostCount = (int)profile.PostsCount;
-        this.Website = ParseWebsite(profile.Website);
+        this.website = ParseWebsite(profile.Website);
+        UpdateLinks();
     }
+
+    private void UpdateLinks()
+    {
+        var links = profileLinks.ToList();
+        if (website != null && !links.Any(l => l.Url == website))
+            links.Insert(0, new ProfileLinkViewModel(null, website, null));
+
+        Links.Clear();
+        foreach (var link in links)
+            Links.Add(link);
+
+        OnPropertyChanged(nameof(HasLinks));
+        OnPropertyChanged(nameof(ShowBio));
+    }
+
+    // FishyFlip 4.3 doesn't know about profile links (app.bsky.actor.link), so read them from the raw profile view.
+    private async Task LoadLinksAsync(ATDid did)
+    {
+        try
+        {
+            var url = "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + Uri.EscapeDataString(did.ToString());
+            using var response = await linksClient.GetAsync(url).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                return;
+
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            if (!document.RootElement.TryGetProperty("links", out var items) || items.ValueKind != JsonValueKind.Array)
+                return;
+
+            var links = new List<ProfileLinkViewModel>();
+            foreach (var item in items.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                var link = ParseWebsite(GetString(item, "url"));
+                if (link == null)
+                    continue;
+
+                links.Add(new ProfileLinkViewModel(GetString(item, "title"), link, GetString(item, "icon")));
+            }
+
+            syncContext.Post(() =>
+            {
+                profileLinks = links;
+                UpdateLinks();
+            });
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private static string GetString(JsonElement element, string name)
+        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private static Uri ParseWebsite(string website)
     {

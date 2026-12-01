@@ -338,6 +338,7 @@
                 <controls:FacetTextBlock x:Name="MainContent"
                                         Visibility="{Binding Text, Converter={StaticResource VisibilityConverter}}"
                                         Inlines="{Binding RichText.Facets}"
+                                        AuthorHandle="{Binding Author.Handle}"
                                         TextWrapping="Wrap"
                                         Margin="0,2,0,0"
                                         VerticalAlignment="Top"/>
@@ -812,6 +813,7 @@
                             <controls:FacetTextBlock x:Name="MainContent"
                                                     x:Load="{x:Bind converters:Static.NotNullOrWhiteSpace(Text)}"
                                                     Inlines="{x:Bind RichText.Facets}"
+                                                    AuthorHandle="{x:Bind Author.Handle}"
                                                     TextWrapping="Wrap"
                                                     Margin="0,0,0,4"
                                                     VerticalAlignment="Top"/>
