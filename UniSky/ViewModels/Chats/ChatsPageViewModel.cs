@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -246,6 +246,12 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
             Navigate(Routes.Profile(new ATDid(did)));
     }
 
+    public void OpenEmbeddedPost(ChatMessageViewModel message)
+    {
+        if (message?.CanOpenEmbed == true)
+            Navigate(Routes.Thread(new ATUri(message.Embed.Uri)));
+    }
+
     public async Task BlockAsync()
     {
         var conversation = SelectedConversation;
@@ -399,7 +405,9 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
             SendError = null;
             await DiagnosticLog.WriteAsync($"Sending message to conversation {conversation.Id}.");
 
-            var sent = await chatService.SendTextMessageAsync(conversation.Id, text).ConfigureAwait(false);
+            var body = text.Replace("\r\n", "\n").Replace('\r', '\n');
+            var facets = await FacetHelpers.ParseWithMentionsAsync(protocolService.Protocol, body).ConfigureAwait(false);
+            var sent = await chatService.SendMessageAsync(conversation.Id, body, facets).ConfigureAwait(false);
             await DiagnosticLog.WriteAsync($"Message sent to conversation {conversation.Id}; updating the UI.");
             var message = new ChatMessageViewModel(sent, currentUserDid, conversation);
             await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>

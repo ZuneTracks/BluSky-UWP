@@ -75,6 +75,11 @@
         </MenuFlyoutItem>
         <MenuFlyoutItem x:Uid="FeedMoreCopyTextItem" Text="Copy Text" Icon="Copy" Command="{Binding CopyTextCommand}"/>
         <MenuFlyoutItem x:Uid="FeedMoreCopyLinkItem" Text="Copy Link" Icon="Link" Command="{Binding CopyLinkCommand}"/>
+        <MenuFlyoutItem Text="Send via Chat" Command="{Binding SendViaChatCommand}">
+            <MenuFlyoutItem.Icon>
+                <FontIcon Glyph="&#xE8BD;" FontFamily="{ThemeResource SymbolThemeFontFamily}"/>
+            </MenuFlyoutItem.Icon>
+        </MenuFlyoutItem>
         <MenuFlyoutItem Text="Translate" Icon="Globe" Command="{Binding TranslateCommand}"/>
         <MenuFlyoutSeparator/>
         <MenuFlyoutItem x:Uid="FeedMoreMuteItem" Text="Mute Thread" Icon="Mute"
@@ -113,6 +118,11 @@
         </MenuFlyoutItem>
         <MenuFlyoutItem x:Uid="FeedMoreCopyTextItem" Text="Copy Text" Icon="Copy" Command="{Binding CopyTextCommand}"/>
         <MenuFlyoutItem x:Uid="FeedMoreCopyLinkItem" Text="Copy Link" Icon="Link" Command="{Binding CopyLinkCommand}"/>
+        <MenuFlyoutItem Text="Send via Chat" Command="{Binding SendViaChatCommand}">
+            <MenuFlyoutItem.Icon>
+                <FontIcon Glyph="&#xE8BD;" FontFamily="{ThemeResource SymbolThemeFontFamily}"/>
+            </MenuFlyoutItem.Icon>
+        </MenuFlyoutItem>
         <MenuFlyoutItem Text="Translate" Icon="Globe" Command="{Binding TranslateCommand}"/>
         <MenuFlyoutSeparator/>
         <MenuFlyoutItem x:Uid="FeedMoreMuteItem" Text="Mute Thread" Icon="Mute"

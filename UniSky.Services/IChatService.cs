@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using FishyFlip.Lexicon.App.Bsky.Richtext;
 
 namespace UniSky.Services;
 
@@ -32,6 +33,18 @@ public sealed class ChatMessage
     public string SenderDid { get; init; }
     public DateTime? SentAt { get; init; }
     public IReadOnlyList<ChatReaction> Reactions { get; init; } = [];
+    public IReadOnlyList<Facet> Facets { get; init; } = [];
+    public ChatEmbeddedPost Embed { get; init; }
+}
+
+public sealed class ChatEmbeddedPost
+{
+    public string Uri { get; init; }
+    public string AuthorName { get; init; }
+    public string AuthorHandle { get; init; }
+    public string AuthorAvatar { get; init; }
+    public string Text { get; init; }
+    public bool IsUnavailable { get; init; }
 }
 
 public sealed class ChatConversationPage
@@ -70,6 +83,7 @@ public interface IChatService
     Task<ChatRecipientPage> FetchFollowersAsync(string cursor, int limit, CancellationToken cancellationToken = default);
     Task<ChatConversation> StartDirectConversationAsync(string recipient, CancellationToken cancellationToken = default);
     Task<ChatMessage> SendTextMessageAsync(string conversationId, string text, CancellationToken cancellationToken = default);
+    Task<ChatMessage> SendMessageAsync(string conversationId, string text, IReadOnlyList<Facet> facets, string embedUri = null, string embedCid = null, CancellationToken cancellationToken = default);
     Task MarkReadAsync(string conversationId, CancellationToken cancellationToken = default);
     Task AcceptConversationAsync(string conversationId, CancellationToken cancellationToken = default);
     Task LeaveConversationAsync(string conversationId, CancellationToken cancellationToken = default);

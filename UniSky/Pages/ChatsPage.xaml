@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="UniSky.Pages.ChatsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -53,12 +53,43 @@
                 </Grid.RowDefinitions>
                 <TextBlock Text="{x:Bind SenderLabel}"
                            Style="{ThemeResource CaptionTextBlockStyle}"/>
-                <TextBlock Text="{x:Bind Text}"
-                           Grid.Row="1"
-                           Margin="0,2,0,0"
-                           TextWrapping="WrapWholeWords"
-                           IsTextSelectionEnabled="False"
-                           Style="{ThemeResource BodyTextBlockStyle}"/>
+                <StackPanel Grid.Row="1">
+                    <controls:FacetTextBlock Inlines="{x:Bind Inlines}"
+                                             Visibility="{x:Bind HasText}"
+                                             Margin="0,2,0,0"
+                                             FontSize="15"
+                                             FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                             IsTextSelectionEnabled="False"/>
+                    <Button x:Name="EmbeddedPostButton"
+                            x:Load="{x:Bind HasEmbed}"
+                            Tag="{x:Bind}"
+                            Click="EmbeddedPost_Click"
+                            IsEnabled="{x:Bind CanOpenEmbed}"
+                            Margin="0,6,0,0"
+                            Padding="10,8"
+                            MaxWidth="420"
+                            HorizontalAlignment="Left"
+                            HorizontalContentAlignment="Stretch"
+                            Background="Transparent"
+                            BorderThickness="1"
+                            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                            automation:AutomationProperties.Name="Open shared post">
+                        <StackPanel>
+                            <TextBlock Text="{x:Bind EmbedAuthor}"
+                                       Style="{ThemeResource BaseTextBlockStyle}"
+                                       FontSize="13"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxLines="1"/>
+                            <TextBlock Text="{x:Bind EmbedText}"
+                                       Visibility="{x:Bind HasEmbedText}"
+                                       Margin="0,2,0,0"
+                                       TextWrapping="Wrap"
+                                       MaxLines="6"
+                                       TextTrimming="CharacterEllipsis"
+                                       Style="{ThemeResource BodyTextBlockStyle}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 <Border Grid.Row="2"
                         Margin="0,4,0,0"
                         Padding="8,2"

@@ -1,8 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using FishyFlip.Lexicon.App.Bsky.Richtext;
 using UniSky.Services;
+using UniSky.ViewModels.Text;
 
 namespace UniSky.ViewModels.Chats;
 
@@ -15,7 +17,9 @@ public sealed partial class ChatMessageViewModel : ObservableObject
         this.currentUserDid = currentUserDid;
         Id = message.Id;
         ConversationId = conversation?.Id;
-        Text = message.Text;
+        Text = message.Text ?? string.Empty;
+        Inlines = new RichTextViewModel(Text, message.Facets?.ToList() ?? new List<Facet>()).Facets;
+        Embed = message.Embed;
         SenderDid = message.SenderDid;
         IsMine = string.Equals(message.SenderDid, currentUserDid, StringComparison.Ordinal);
         SenderLabel = IsMine ? "You" : GetOtherParticipantName(conversation);
@@ -27,6 +31,18 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     public string Id { get; }
     public string ConversationId { get; }
     public string Text { get; }
+    public IList<FacetInline> Inlines { get; }
+    public bool HasText => !string.IsNullOrEmpty(Text);
+    public ChatEmbeddedPost Embed { get; }
+    public bool HasEmbed => Embed is not null;
+    public bool CanOpenEmbed => Embed is { IsUnavailable: false, Uri: not null };
+    public string EmbedAuthor => Embed is null
+        ? string.Empty
+        : string.IsNullOrWhiteSpace(Embed.AuthorHandle)
+            ? Embed.AuthorName ?? string.Empty
+            : $"{Embed.AuthorName} @{Embed.AuthorHandle.TrimStart('@')}";
+    public string EmbedText => Embed?.Text ?? string.Empty;
+    public bool HasEmbedText => !string.IsNullOrWhiteSpace(EmbedText);
     public string SenderDid { get; }
     public bool IsMine { get; }
     public bool IsNotMine => !IsMine;

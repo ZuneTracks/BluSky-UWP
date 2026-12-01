@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -8,6 +8,10 @@ using FishyFlip.Lexicon;
 using FishyFlip.Lexicon.App.Bsky.Actor;
 using FishyFlip.Lexicon.Chat.Bsky.Convo;
 using FishyFlip.Lexicon.App.Bsky.Graph;
+using FishyFlip.Lexicon.App.Bsky.Embed;
+using FishyFlip.Lexicon.App.Bsky.Feed;
+using FishyFlip.Lexicon.App.Bsky.Richtext;
+using FishyFlip.Lexicon.Com.Atproto.Repo;
 using FishyFlip.Models;
 
 namespace UniSky.Services;
@@ -131,16 +135,27 @@ public sealed class ChatService(
         return ToConversation(response.Convo, protocol.Session?.Did?.ToString());
     }
 
-    public async Task<ChatMessage> SendTextMessageAsync(
+    public Task<ChatMessage> SendTextMessageAsync(
         string conversationId, string text, CancellationToken cancellationToken = default)
+        => SendMessageAsync(conversationId, text, null, cancellationToken: cancellationToken);
+
+    public async Task<ChatMessage> SendMessageAsync(
+        string conversationId, string text, IReadOnlyList<Facet> facets, string embedUri = null, string embedCid = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(conversationId))
             throw new ArgumentException("A conversation id is required.", nameof(conversationId));
-        if (string.IsNullOrWhiteSpace(text))
+
+        var hasEmbed = !string.IsNullOrEmpty(embedUri) && !string.IsNullOrEmpty(embedCid);
+        if (string.IsNullOrWhiteSpace(text) && !hasEmbed)
             throw new ArgumentException("A message cannot be empty.", nameof(text));
 
+        var input = new MessageInput(
+            text ?? string.Empty,
+            facets is { Count: > 0 } ? [.. facets] : null,
+            hasEmbed ? new EmbedRecord(new StrongRef(new ATUri(embedUri), embedCid)) : null);
+
         var message = (await protocolService.Protocol.ChatBskyConvo
-            .SendMessageAsync(conversationId, new MessageInput(text), cancellationToken)
+            .SendMessageAsync(conversationId, input, cancellationToken)
             .ConfigureAwait(false))
             .HandleResult();
 
@@ -215,6 +230,28 @@ public sealed class ChatService(
             .ConfigureAwait(false))
             .HandleResult();
 
+    private static ChatEmbeddedPost ToEmbeddedPost(ViewRecordDef embed)
+    {
+        switch (embed?.Record)
+        {
+            case null:
+                return null;
+            case ViewRecord record:
+                return new ChatEmbeddedPost
+                {
+                    Uri = record.Uri?.ToString(),
+                    AuthorName = string.IsNullOrWhiteSpace(record.Author?.DisplayName)
+                        ? record.Author?.Handle?.ToString()
+                        : record.Author.DisplayName,
+                    AuthorHandle = record.Author?.Handle?.ToString(),
+                    AuthorAvatar = record.Author?.Avatar,
+                    Text = (record.Value as Post)?.Text,
+                };
+            default:
+                return new ChatEmbeddedPost { IsUnavailable = true, Text = "Post unavailable" };
+        }
+    }
+
     private static bool IsDirectConversation(ConvoView conversation, string myDid)
         => conversation?.Members?.Count == 2 &&
            !string.IsNullOrWhiteSpace(conversation.Id) &&
@@ -236,8 +273,11 @@ public sealed class ChatService(
                 : otherMember.DisplayName,
             Handle = otherMember.Handle?.ToString(),
             Avatar = otherMember.Avatar,
-            LastMessage = lastMessage?.Text
-                ?? (conversation.LastMessage is null ? "No messages yet" : "Last message unavailable"),
+            LastMessage = !string.IsNullOrWhiteSpace(lastMessage?.Text)
+                ? lastMessage.Text
+                : lastMessage?.Embed is not null
+                    ? "Shared a post"
+                    : (conversation.LastMessage is null ? "No messages yet" : "Last message unavailable"),
             LastMessageAt = lastMessage?.SentAt,
             UnreadCount = conversation.UnreadCount,
             OtherDid = otherMember.Did?.ToString(),
@@ -250,7 +290,11 @@ public sealed class ChatService(
         => new()
         {
             Id = message.Id,
-            Text = string.IsNullOrWhiteSpace(message.Text) ? "Unsupported message content" : message.Text,
+            Text = string.IsNullOrWhiteSpace(message.Text)
+                ? (message.Embed is null ? "Unsupported message content" : string.Empty)
+                : message.Text,
+            Facets = string.IsNullOrWhiteSpace(message.Text) ? [] : (message.Facets ?? []).Where(facet => facet is not null).ToList(),
+            Embed = ToEmbeddedPost(message.Embed),
             SenderDid = message.Sender?.Did?.ToString(),
             SentAt = message.SentAt,
             Reactions = (message.Reactions ?? [])

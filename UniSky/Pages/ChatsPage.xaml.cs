@@ -1,4 +1,4 @@
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using UniSky.Controls.Lists;
 using UniSky.Controls.Moderation;
@@ -202,6 +202,12 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
     {
         if (sender is MenuFlyoutItem { Tag: ChatMessageViewModel message } item)
             await RunActionAsync("Couldn't add reaction", () => ViewModel.ToggleReactionAsync(message, item.Text));
+    }
+
+    private void EmbeddedPost_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChatMessageViewModel message })
+            ViewModel.OpenEmbeddedPost(message);
     }
 
     private void CopyMessage_Click(object sender, RoutedEventArgs e)

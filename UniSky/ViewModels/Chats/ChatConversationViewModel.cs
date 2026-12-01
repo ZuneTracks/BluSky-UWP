@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UniSky.Services;
 
@@ -53,7 +53,7 @@ public sealed partial class ChatConversationViewModel : ObservableObject
 
     public void UpdateLastMessage(ChatMessage message)
     {
-        Preview = message.Text;
+        Preview = string.IsNullOrWhiteSpace(message.Text) && message.Embed is not null ? "Shared a post" : message.Text;
         Timestamp = message.SentAt?.ToLocalTime().ToString("g") ?? string.Empty;
     }
 }

@@ -11,6 +11,8 @@ using System;
 using FishyFlip.Lexicon.App.Bsky.Richtext;
 using FishyFlip.Lexicon;
 using FishyFlip.Lexicon.App.Bsky.Actor;
+using System.Threading.Tasks;
+using FishyFlip;
 
 namespace UniSky.Helpers;
 
@@ -285,6 +287,31 @@ public class FacetHelpers
         var hashtagFacets = ForHashtags(post);
         var mentionFacets = ForMentions(post, actors ?? []);
         return Normalize([.. uriFacets, .. hashtagFacets, .. mentionFacets]);
+    }
+
+    /// <summary>
+    /// Parses text into facets, resolving any @mentions to DIDs first.
+    /// </summary>
+    public static async Task<Facet[]> ParseWithMentionsAsync(ATProtocol protocol, string text)
+    {
+        var handles = HandlesForMentions(text);
+        ProfileViewDetailed[] profiles = [];
+        if (handles.Length > 0)
+        {
+            try
+            {
+                var result = (await protocol.Actor.GetProfilesAsync([.. handles.Cast<ATIdentifier>()])
+                    .ConfigureAwait(false))
+                    .HandleResult();
+                profiles = [.. result?.Profiles ?? []];
+            }
+            catch
+            {
+                // unresolved mentions are sent as plain text
+            }
+        }
+
+        return Parse(text, profiles);
     }
 
     // Sort facets into text order and drop empty or overlapping ones, as other clients expect.

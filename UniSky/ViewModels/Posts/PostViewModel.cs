@@ -420,6 +420,10 @@ public partial class PostViewModel : ViewModelBase, IRoutable
     }
 
     [RelayCommand]
+    private Task SendViaChatAsync()
+        => UniSky.Controls.Chats.SendViaChatDialog.ShowAsync(Uri?.ToString(), View?.Cid);
+
+    [RelayCommand]
     private void CopyLink()
     {
         var url = UrlHelpers.GetPostURL(this.View);
