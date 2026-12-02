@@ -36,6 +36,11 @@ public record ComposeSheetOptions(PostViewModel ReplyTo, PostViewModel Quote);
 
 public partial class ComposeViewModel : ViewModelBase
 {
+    // Bluesky's video limits: 100 MB and three minutes, in these containers.
+    private static readonly string[] VIDEO_FILE_EXTENSIONS = [".mp4", ".mov", ".webm", ".mpeg", ".mpg"];
+    private const ulong MaxVideoBytes = 100UL * 1024 * 1024;
+    private static readonly TimeSpan MaxVideoDuration = TimeSpan.FromMinutes(3);
+
     private static readonly string[] IMAGE_FILE_EXTENSIONS =
         [".jpg", ".jpeg", ".jfif", ".png", ".gif", ".webp", ".avif", ".tiff"];
 
@@ -273,8 +278,35 @@ public partial class ComposeViewModel : ViewModelBase
             return null;
         }
 
+        var video = AttachedFiles.FirstOrDefault(f => f.AttachmentType == ComposeViewAttachmentType.Video);
+        if (video != null)
+            return await UploadVideoEmbedAsync(video)
+                .ConfigureAwait(false);
+
         return await UploadImageEmbedAsync()
             .ConfigureAwait(false);
+    }
+
+    // The simple method from Bluesky's docs: upload the video to the PDS as a blob and the video
+    // service processes it once the post is in the firehose.
+    private async Task<ATObject> UploadVideoEmbedAsync(ComposeViewAttachmentViewModel video)
+    {
+        using var stream = await video.StorageFile.OpenStreamForReadAsync()
+            .ConfigureAwait(false);
+        using var content = new StreamContent(stream);
+        content.Headers.ContentType = new MediaTypeHeaderValue(
+            string.IsNullOrEmpty(video.ContentType) ? "video/mp4" : video.ContentType);
+
+        var blob = (await protocolService.Protocol.UploadBlobAsync(content)
+            .ConfigureAwait(false))
+            .HandleResult();
+
+        var aspectRatio = video.Width > 0 && video.Height > 0
+            ? new AspectRatio(video.Width, video.Height)
+            : null;
+        var alt = string.IsNullOrWhiteSpace(video.AltText) ? null : video.AltText;
+
+        return new EmbedVideo(blob.Blob, null, alt, aspectRatio, null);
     }
 
     private async Task<ATObject> UploadImageEmbedAsync()
@@ -336,6 +368,43 @@ public partial class ComposeViewModel : ViewModelBase
             {
                 AddFile(file, false);
             }
+        }
+        catch (Exception ex)
+        {
+            this.SetErrored(ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddVideoAsync()
+    {
+        try
+        {
+            this.SetErrored(null);
+
+            var picker = new FileOpenPicker
+            {
+                SuggestedStartLocation = PickerLocationId.VideosLibrary,
+                CommitButtonText = resources.GetString("UploadToBluesky"),
+                ViewMode = PickerViewMode.Thumbnail
+            };
+
+            foreach (var type in VIDEO_FILE_EXTENSIONS)
+                picker.FileTypeFilter.Add(type);
+
+            var file = await picker.PickSingleFileAsync();
+            if (file == null)
+                return;
+
+            var basic = await file.GetBasicPropertiesAsync();
+            if (basic.Size > MaxVideoBytes)
+                throw new InvalidOperationException("Videos must be 100 MB or smaller.");
+
+            var videoProperties = await file.Properties.GetVideoPropertiesAsync();
+            if (videoProperties.Duration > MaxVideoDuration)
+                throw new InvalidOperationException("Videos must be 3 minutes or shorter.");
+
+            AddFile(file, false);
         }
         catch (Exception ex)
         {
@@ -487,7 +556,6 @@ public partial class ComposeViewModel : ViewModelBase
             if (AttachedFiles.Where(t => t.AttachmentType == ComposeViewAttachmentType.Video).Count() + 1 > 1)
                 throw new InvalidOperationException(resources.GetString("E_TooManyVideos"));
 
-            throw new InvalidOperationException(resources.GetString("E_VideosUnsupported"));
         }
 
         AttachedFiles.Add(ActivatorUtilities.CreateInstance<ComposeViewAttachmentViewModel>(ServiceContainer.Scoped, this, storageFile, type, isTemporary));

@@ -485,7 +485,9 @@
                         Command="{x:Bind ViewModel.AddPhotoCommand}"/>
                 <Button Style="{ThemeResource IconButtonStyle}"
                         Content="&#xE714;"
-                        Margin="0,0,2,0"/>
+                        Margin="0,0,2,0"
+                        Command="{x:Bind ViewModel.AddVideoCommand}"
+                        ToolTipService.ToolTip="Add video"/>
                 <Button Style="{ThemeResource IconButtonStyle}"
                         Content="&#xE910;"
                         Margin="0,0,2,0"

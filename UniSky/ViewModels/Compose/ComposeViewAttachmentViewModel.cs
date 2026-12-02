@@ -81,10 +81,17 @@ public partial class ComposeViewAttachmentViewModel : ViewModelBase
                 ContentType = compressedImage.ContentType;
                 StorageFile = compressedImage.StorageFile;
             }
+            else if (this.AttachmentType == ComposeViewAttachmentType.Video && this.StorageFile is StorageFile videoFile)
+            {
+                var video = await videoFile.Properties.GetVideoPropertiesAsync();
+                var rotated = video.Orientation is VideoOrientation.Rotate90 or VideoOrientation.Rotate270;
+                Width = (int)(rotated ? video.Height : video.Width);
+                Height = (int)(rotated ? video.Width : video.Height);
+            }
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to compress image!");
+            logger.LogError(ex, "Failed to prepare attachment!");
             syncContext.Post(() => this.Remove());
         }
 
