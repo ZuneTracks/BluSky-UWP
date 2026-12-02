@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:automation="using:Windows.UI.Xaml.Automation"
     xmlns:chats="using:UniSky.ViewModels.Chats"
+    xmlns:chatControls="using:UniSky.Controls.Chats"
     xmlns:controls="using:UniSky.Controls"
     xmlns:converters="using:UniSky.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -19,11 +20,108 @@
     <Page.Resources>
         <converters:VisibilityConverter x:Key="VisibilityConverter"/>
 
-        <DataTemplate x:Key="ChatMessageTemplate"
+        <DataTemplate x:Key="MyChatMessageTemplate"
                       x:DataType="chats:ChatMessageViewModel">
-            <Grid Padding="16,8"
-                  Background="Transparent">
-                <Grid.ContextFlyout>
+            <StackPanel Padding="16,0"
+                        Background="Transparent"
+                        automation:AutomationProperties.Name="{x:Bind AccessibleName}">
+                <StackPanel.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutSubItem Text="React">
+                            <MenuFlyoutItem Text="👍" Tag="{x:Bind}" Click="ReactMenuItem_Click"/>
+                            <MenuFlyoutItem Text="😆" Tag="{x:Bind}" Click="ReactMenuItem_Click"/>
+                            <MenuFlyoutItem Text="❤️" Tag="{x:Bind}" Click="ReactMenuItem_Click"/>
+                            <MenuFlyoutItem Text="👀" Tag="{x:Bind}" Click="ReactMenuItem_Click"/>
+                            <MenuFlyoutItem Text="😢" Tag="{x:Bind}" Click="ReactMenuItem_Click"/>
+                        </MenuFlyoutSubItem>
+                        <MenuFlyoutItem Text="Copy message text"
+                                        Tag="{x:Bind}"
+                                        Click="CopyMessage_Click"/>
+                        <MenuFlyoutSeparator/>
+                        <MenuFlyoutItem Text="Delete for me"
+                                        Tag="{x:Bind}"
+                                        Click="DeleteMessage_Click"/>
+                    </MenuFlyout>
+                </StackPanel.ContextFlyout>
+                <TextBlock Margin="0,16,0,8"
+                           HorizontalAlignment="Center"
+                           Text="{x:Bind DateDividerText, Mode=OneWay}"
+                           Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                           Visibility="{x:Bind ShowDateDivider, Mode=OneWay}"/>
+                <Border Height="8"
+                        Visibility="{x:Bind IsGroupStart, Mode=OneWay}"/>
+                <StackPanel Margin="48,0,0,0"
+                            Padding="0,1"
+                            MaxWidth="480"
+                            HorizontalAlignment="Right">
+                    <Border Padding="12,7,12,8"
+                            HorizontalAlignment="Right"
+                            CornerRadius="16"
+                            Background="{ThemeResource SystemControlBackgroundAccentBrush}"
+                            ToolTipService.ToolTip="{x:Bind Timestamp}"
+                            Visibility="{x:Bind HasText}">
+                        <controls:FacetTextBlock Inlines="{x:Bind Inlines}"
+                                                 Foreground="White"
+                                                 HyperlinkForeground="White"
+                                                 FontSize="15"
+                                                 FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                                 IsTextSelectionEnabled="False"/>
+                    </Border>
+                    <Button x:Name="EmbeddedPostButton"
+                            x:Load="{x:Bind HasEmbed}"
+                            Tag="{x:Bind}"
+                            Click="EmbeddedPost_Click"
+                            IsEnabled="{x:Bind CanOpenEmbed}"
+                            Margin="0,4,0,0"
+                            Padding="12,8"
+                            MaxWidth="420"
+                            HorizontalAlignment="Right"
+                            HorizontalContentAlignment="Stretch"
+                            Background="Transparent"
+                            BorderThickness="1"
+                            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                            automation:AutomationProperties.Name="Open shared post">
+                        <StackPanel>
+                            <TextBlock Text="{x:Bind EmbedAuthor}"
+                                       Style="{ThemeResource BaseTextBlockStyle}"
+                                       FontSize="13"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxLines="1"/>
+                            <TextBlock Text="{x:Bind EmbedText}"
+                                       Visibility="{x:Bind HasEmbedText}"
+                                       Margin="0,2,0,0"
+                                       TextWrapping="Wrap"
+                                       MaxLines="6"
+                                       TextTrimming="CharacterEllipsis"
+                                       Style="{ThemeResource BodyTextBlockStyle}"/>
+                        </StackPanel>
+                    </Button>
+                    <Border Margin="0,2,0,0"
+                            Padding="8,2"
+                            HorizontalAlignment="Right"
+                            CornerRadius="10"
+                            Background="{ThemeResource SystemControlBackgroundBaseLowBrush}"
+                            Visibility="{x:Bind HasReactions, Mode=OneWay, Converter={StaticResource VisibilityConverter}}">
+                        <TextBlock Text="{x:Bind ReactionSummary, Mode=OneWay}"
+                                   automation:AutomationProperties.Name="Reactions"/>
+                    </Border>
+                    <TextBlock Margin="4,2,4,0"
+                               HorizontalAlignment="Right"
+                               Text="{x:Bind TimeText}"
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                               Visibility="{x:Bind ShowTimestamp, Mode=OneWay}"/>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TheirChatMessageTemplate"
+                      x:DataType="chats:ChatMessageViewModel">
+            <StackPanel Padding="16,0"
+                        Background="Transparent"
+                        automation:AutomationProperties.Name="{x:Bind AccessibleName}">
+                <StackPanel.ContextFlyout>
                     <MenuFlyout>
                         <MenuFlyoutSubItem Text="React">
                             <MenuFlyoutItem Text="👍" Tag="{x:Bind}" Click="ReactMenuItem_Click"/>
@@ -41,32 +139,39 @@
                                         Click="DeleteMessage_Click"/>
                         <MenuFlyoutItem Text="Report message"
                                         Tag="{x:Bind}"
-                                        Click="ReportMessage_Click"
-                                        Visibility="{x:Bind IsNotMine, Converter={StaticResource VisibilityConverter}}"/>
+                                        Click="ReportMessage_Click"/>
                     </MenuFlyout>
-                </Grid.ContextFlyout>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <TextBlock Text="{x:Bind SenderLabel}"
-                           Style="{ThemeResource CaptionTextBlockStyle}"/>
-                <StackPanel Grid.Row="1">
-                    <controls:FacetTextBlock Inlines="{x:Bind Inlines}"
-                                             Visibility="{x:Bind HasText}"
-                                             Margin="0,2,0,0"
-                                             FontSize="15"
-                                             FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                             IsTextSelectionEnabled="False"/>
+                </StackPanel.ContextFlyout>
+                <TextBlock Margin="0,16,0,8"
+                           HorizontalAlignment="Center"
+                           Text="{x:Bind DateDividerText, Mode=OneWay}"
+                           Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                           Visibility="{x:Bind ShowDateDivider, Mode=OneWay}"/>
+                <Border Height="8"
+                        Visibility="{x:Bind IsGroupStart, Mode=OneWay}"/>
+                <StackPanel Margin="0,0,48,0"
+                            Padding="0,1"
+                            MaxWidth="480"
+                            HorizontalAlignment="Left">
+                    <Border Padding="12,7,12,8"
+                            HorizontalAlignment="Left"
+                            CornerRadius="16"
+                            Background="{ThemeResource SystemControlBackgroundBaseLowBrush}"
+                            ToolTipService.ToolTip="{x:Bind Timestamp}"
+                            Visibility="{x:Bind HasText}">
+                        <controls:FacetTextBlock Inlines="{x:Bind Inlines}"
+                                                 FontSize="15"
+                                                 FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                                 IsTextSelectionEnabled="False"/>
+                    </Border>
                     <Button x:Name="EmbeddedPostButton"
                             x:Load="{x:Bind HasEmbed}"
                             Tag="{x:Bind}"
                             Click="EmbeddedPost_Click"
                             IsEnabled="{x:Bind CanOpenEmbed}"
-                            Margin="0,6,0,0"
-                            Padding="10,8"
+                            Margin="0,4,0,0"
+                            Padding="12,8"
                             MaxWidth="420"
                             HorizontalAlignment="Left"
                             HorizontalContentAlignment="Stretch"
@@ -89,23 +194,28 @@
                                        Style="{ThemeResource BodyTextBlockStyle}"/>
                         </StackPanel>
                     </Button>
+                    <Border Margin="0,2,0,0"
+                            Padding="8,2"
+                            HorizontalAlignment="Left"
+                            CornerRadius="10"
+                            Background="{ThemeResource SystemControlBackgroundBaseLowBrush}"
+                            Visibility="{x:Bind HasReactions, Mode=OneWay, Converter={StaticResource VisibilityConverter}}">
+                        <TextBlock Text="{x:Bind ReactionSummary, Mode=OneWay}"
+                                   automation:AutomationProperties.Name="Reactions"/>
+                    </Border>
+                    <TextBlock Margin="4,2,4,0"
+                               HorizontalAlignment="Left"
+                               Text="{x:Bind TimeText}"
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                               Visibility="{x:Bind ShowTimestamp, Mode=OneWay}"/>
                 </StackPanel>
-                <Border Grid.Row="2"
-                        Margin="0,4,0,0"
-                        Padding="8,2"
-                        HorizontalAlignment="Left"
-                        CornerRadius="10"
-                        Background="{ThemeResource SystemControlBackgroundBaseLowBrush}"
-                        Visibility="{x:Bind HasReactions, Mode=OneWay, Converter={StaticResource VisibilityConverter}}">
-                    <TextBlock Text="{x:Bind ReactionSummary, Mode=OneWay}"
-                               automation:AutomationProperties.Name="Reactions"/>
-                </Border>
-                <TextBlock Grid.Row="3"
-                           Margin="0,4,0,0"
-                           Text="{x:Bind Timestamp}"
-                           Style="{ThemeResource CaptionTextBlockStyle}"/>
-            </Grid>
+            </StackPanel>
         </DataTemplate>
+
+        <chatControls:ChatMessageTemplateSelector x:Key="ChatMessageTemplateSelector"
+                                                  MineTemplate="{StaticResource MyChatMessageTemplate}"
+                                                  TheirsTemplate="{StaticResource TheirChatMessageTemplate}"/>
     </Page.Resources>
 
     <w1709:Page.KeyboardAccelerators>
@@ -306,9 +416,16 @@
                         <ListView x:Name="MessagesList"
                                   Grid.Row="1"
                                   ItemsSource="{x:Bind ViewModel.Messages, Mode=OneWay}"
-                                  ItemTemplate="{StaticResource ChatMessageTemplate}"
+                                  ItemTemplateSelector="{StaticResource ChatMessageTemplateSelector}"
                                   SelectionMode="None"
                                   automation:AutomationProperties.Name="Messages">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="MinHeight" Value="0"/>
+                                </Style>
+                            </ListView.ItemContainerStyle>
                         </ListView>
 
                         <StackPanel Grid.Row="1"

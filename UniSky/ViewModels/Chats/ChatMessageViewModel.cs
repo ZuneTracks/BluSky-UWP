@@ -25,6 +25,8 @@ public sealed partial class ChatMessageViewModel : ObservableObject
         SenderLabel = IsMine ? "You" : GetOtherParticipantName(conversation);
         SentAt = message.SentAt;
         Timestamp = message.SentAt?.ToLocalTime().ToString("g") ?? string.Empty;
+        TimeText = message.SentAt?.ToLocalTime().ToString("t") ?? string.Empty;
+        AccessibleName = $"{SenderLabel}: {Text}";
         UpdateReactions(message.Reactions);
     }
 
@@ -49,6 +51,20 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     public string SenderLabel { get; }
     public DateTime? SentAt { get; }
     public string Timestamp { get; }
+    public string TimeText { get; }
+    public string AccessibleName { get; }
+
+    [ObservableProperty]
+    private bool showDateDivider;
+
+    [ObservableProperty]
+    private string dateDividerText;
+
+    [ObservableProperty]
+    private bool isGroupStart = true;
+
+    [ObservableProperty]
+    private bool showTimestamp = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasReactions))]

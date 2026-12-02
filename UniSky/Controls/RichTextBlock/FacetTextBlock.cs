@@ -36,6 +36,18 @@ public sealed class FacetTextBlock : Control
     public static readonly DependencyProperty AuthorHandleProperty =
         DependencyProperty.Register("AuthorHandle", typeof(string), typeof(FacetTextBlock), new PropertyMetadata(null));
 
+    /// <summary>
+    /// Overrides the colour of links, e.g. so they stay readable on an accent-coloured chat bubble.
+    /// </summary>
+    public Windows.UI.Xaml.Media.Brush HyperlinkForeground
+    {
+        get => (Windows.UI.Xaml.Media.Brush)GetValue(HyperlinkForegroundProperty);
+        set => SetValue(HyperlinkForegroundProperty, value);
+    }
+
+    public static readonly DependencyProperty HyperlinkForegroundProperty =
+        DependencyProperty.Register("HyperlinkForeground", typeof(Windows.UI.Xaml.Media.Brush), typeof(FacetTextBlock), new PropertyMetadata(null, OnInlinesChanged));
+
     public TextWrapping TextWrapping
     {
         get => (TextWrapping)GetValue(TextWrappingProperty);
@@ -153,6 +165,12 @@ public sealed class FacetTextBlock : Control
             }
 
             text.Inlines.Add(new Run() { Text = inline.Text });
+        }
+
+        if (HyperlinkForeground is { } linkBrush)
+        {
+            foreach (var hyperlink in text.Inlines.OfType<Hyperlink>())
+                hyperlink.Foreground = linkBrush;
         }
     }
 

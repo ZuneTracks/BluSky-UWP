@@ -52,6 +52,46 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
         this.chatService = chatService;
         this.protocolService = protocolService;
         this.logger = logger;
+        Messages.CollectionChanged += (_, _) => UpdateMessageGrouping();
+    }
+
+    private static readonly TimeSpan MessageGroupGap = TimeSpan.FromMinutes(5);
+
+    // Like bsky.app: a date divider per day, and consecutive messages from one sender within a few
+    // minutes form a group with a single timestamp under its last message.
+    private void UpdateMessageGrouping()
+    {
+        var today = DateTime.Now.Date;
+        for (var i = 0; i < Messages.Count; i++)
+        {
+            var message = Messages[i];
+            var previous = i > 0 ? Messages[i - 1] : null;
+            var next = i + 1 < Messages.Count ? Messages[i + 1] : null;
+
+            var date = message.SentAt?.ToLocalTime().Date;
+            var newDay = date is not null && (previous is null || previous.SentAt?.ToLocalTime().Date != date);
+            message.ShowDateDivider = newDay;
+            message.DateDividerText = date is not { } d ? string.Empty
+                : d == today ? "Today"
+                : d == today.AddDays(-1) ? "Yesterday"
+                : d.Year == today.Year ? d.ToString("dddd, MMMM d")
+                : d.ToString("D");
+
+            message.IsGroupStart = previous is null || newDay || !IsSameGroup(previous, message);
+            message.ShowTimestamp = next is null || !IsSameGroup(message, next) ||
+                (next.SentAt?.ToLocalTime().Date != date);
+        }
+    }
+
+    private static bool IsSameGroup(ChatMessageViewModel first, ChatMessageViewModel second)
+    {
+        if (!string.Equals(first.SenderDid, second.SenderDid, StringComparison.Ordinal))
+            return false;
+
+        if (first.SentAt is not { } a || second.SentAt is not { } b)
+            return true;
+
+        return (b - a).Duration() <= MessageGroupGap;
     }
 
     public ObservableCollection<ChatConversationViewModel> Conversations { get; } = [];
