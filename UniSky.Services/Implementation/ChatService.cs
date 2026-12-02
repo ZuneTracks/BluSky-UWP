@@ -98,6 +98,31 @@ public sealed class ChatService(
         };
     }
 
+    public async Task<IReadOnlyList<ChatRecipient>> SearchRecipientsAsync(
+        string query, int limit, CancellationToken cancellationToken = default)
+    {
+        query = query?.Trim().TrimStart('@');
+        if (string.IsNullOrEmpty(query))
+            return [];
+
+        var response = (await protocolService.Protocol.Actor
+            .SearchActorsTypeaheadAsync(query, Math.Clamp(limit, 1, 100), cancellationToken: cancellationToken)
+            .ConfigureAwait(false))
+            .HandleResult();
+
+        return (response?.Actors ?? [])
+            .Where(profile => profile?.Did is not null)
+            .Select(profile => new ChatRecipient
+            {
+                Did = profile.Did.ToString(),
+                DisplayName = string.IsNullOrWhiteSpace(profile.DisplayName)
+                    ? profile.Handle?.ToString() ?? "Unknown user"
+                    : profile.DisplayName,
+                Handle = profile.Handle?.ToString(),
+            })
+            .ToList();
+    }
+
     public async Task<ChatConversation> StartDirectConversationAsync(
         string recipient, CancellationToken cancellationToken = default)
     {

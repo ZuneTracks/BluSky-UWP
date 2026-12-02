@@ -122,20 +122,15 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
     private async void LoadMoreMessages_Click(object sender, RoutedEventArgs e)
         => await ViewModel.LoadMoreMessagesAsync();
 
-    private async void FollowersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void NewChat_Click(object sender, RoutedEventArgs e)
     {
-        if (e.AddedItems.Count > 0 && e.AddedItems[0] is ChatRecipient follower)
-        {
-            await ViewModel.StartConversationForFollowerAsync(follower);
-            UpdateChatLayout();
-        }
+        var recipient = await UniSky.Controls.Chats.NewChatDialog.ShowAsync();
+        if (recipient is null)
+            return;
 
-        if (FollowersList is not null)
-            FollowersList.SelectedItem = null;
+        await ViewModel.StartConversationWithAsync(recipient);
+        UpdateChatLayout();
     }
-
-    private async void LoadMoreFollowers_Click(object sender, RoutedEventArgs e)
-        => await ViewModel.LoadMoreFollowersAsync();
 
     private void ChatsTab_Click(object sender, RoutedEventArgs e)
         => SetInbox(showRequests: false);

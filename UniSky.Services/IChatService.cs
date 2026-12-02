@@ -81,6 +81,7 @@ public interface IChatService
     Task<ChatConversationPage> FetchRequestsAsync(string cursor, int limit, CancellationToken cancellationToken = default);
     Task<ChatMessagePage> FetchMessagesAsync(string conversationId, string cursor, int limit, CancellationToken cancellationToken = default);
     Task<ChatRecipientPage> FetchFollowersAsync(string cursor, int limit, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ChatRecipient>> SearchRecipientsAsync(string query, int limit, CancellationToken cancellationToken = default);
     Task<ChatConversation> StartDirectConversationAsync(string recipient, CancellationToken cancellationToken = default);
     Task<ChatMessage> SendTextMessageAsync(string conversationId, string text, CancellationToken cancellationToken = default);
     Task<ChatMessage> SendMessageAsync(string conversationId, string text, IReadOnlyList<Facet> facets, string embedUri = null, string embedCid = null, CancellationToken cancellationToken = default);

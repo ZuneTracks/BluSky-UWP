@@ -29,17 +29,13 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
     private readonly CoreDispatcher dispatcher = Window.Current.Dispatcher;
     private readonly SemaphoreSlim conversationsSemaphore = new(1, 1);
     private readonly SemaphoreSlim messagesSemaphore = new(1, 1);
-    private readonly SemaphoreSlim followersSemaphore = new(1, 1);
     private readonly HashSet<string> conversationIds = [];
     private readonly HashSet<string> messageIds = [];
-    private readonly HashSet<string> followerDids = [];
     private int loaded;
     private string conversationsCursor;
     private string messagesCursor;
-    private string followersCursor;
     private bool conversationsExhausted;
     private bool messagesExhausted;
-    private bool followersExhausted;
     private bool isFirstMessagesPage;
 
     public ChatsPageViewModel(
@@ -96,7 +92,6 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
 
     public ObservableCollection<ChatConversationViewModel> Conversations { get; } = [];
     public ObservableCollection<ChatMessageViewModel> Messages { get; } = [];
-    public ObservableCollection<ChatRecipient> Followers { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedConversation))]
@@ -117,10 +112,6 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStartConversation))]
-    private string recipient;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanStartConversation))]
     private bool isStartingConversation;
 
     [ObservableProperty]
@@ -129,8 +120,6 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
     [ObservableProperty]
     private bool isMessagesEmpty;
 
-    [ObservableProperty]
-    private bool isFollowersEmpty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowChats))]
@@ -160,10 +149,9 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
 
     public bool HasSelectedConversation => SelectedConversation != null;
     public bool CanSend => HasSelectedConversation && !IsSending && !string.IsNullOrWhiteSpace(Draft);
-    public bool CanStartConversation => !IsStartingConversation && !string.IsNullOrWhiteSpace(Recipient);
+    public bool CanStartConversation => !IsStartingConversation;
     public bool HasMoreConversations => !conversationsExhausted;
     public bool HasMoreMessages => HasSelectedConversation && !messagesExhausted;
-    public bool HasMoreFollowers => !followersExhausted;
 
     public async Task EnsureLoadedAsync()
     {
@@ -171,7 +159,6 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
             return;
 
         await RefreshAsync().ConfigureAwait(false);
-        await LoadFollowersAsync().ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -200,16 +187,8 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
     public Task LoadMoreMessagesAsync()
         => LoadMessagesAsync();
 
-    [RelayCommand]
-    public Task LoadMoreFollowersAsync()
-        => LoadFollowersAsync();
-
-    [RelayCommand]
-    private Task StartConversationAsync()
-        => StartConversationCoreAsync(Recipient);
-
-    public Task StartConversationForFollowerAsync(ChatRecipient follower)
-        => StartConversationCoreAsync(follower?.Did);
+    public Task StartConversationWithAsync(ChatRecipient recipient)
+        => StartConversationCoreAsync(recipient?.Did);
 
     public void CloseConversation()
         => SelectedConversation = null;
@@ -383,7 +362,6 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
                 IsConversationListEmpty = false;
             });
 
-            await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => Recipient = string.Empty);
             await SelectConversationAsync(conversation).ConfigureAwait(false);
         }
         catch (Exception exception)
@@ -394,39 +372,6 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
         {
             IsStartingConversation = false;
             conversationsSemaphore.Release();
-        }
-    }
-
-    private async Task LoadFollowersAsync()
-    {
-        if (followersExhausted || !await followersSemaphore.WaitAsync(0))
-            return;
-
-        try
-        {
-            var page = await chatService.FetchFollowersAsync(followersCursor, PageSize).ConfigureAwait(false);
-            followersCursor = page.Cursor;
-            followersExhausted = string.IsNullOrWhiteSpace(followersCursor);
-
-            var followers = page.Recipients
-                .Where(follower => !string.IsNullOrWhiteSpace(follower.Did) && followerDids.Add(follower.Did))
-                .ToList();
-            if (followers.Count > 0)
-                await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                {
-                    foreach (var follower in followers)
-                        Followers.Add(follower);
-                });
-        }
-        catch (Exception exception)
-        {
-            SetErrored(exception);
-        }
-        finally
-        {
-            IsFollowersEmpty = Followers.Count == 0;
-            OnPropertyChanged(nameof(HasMoreFollowers));
-            followersSemaphore.Release();
         }
     }
 

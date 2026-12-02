@@ -282,22 +282,19 @@
                                           automation:AutomationProperties.Name="Message requests"/>
                         </StackPanel>
                     </StackPanel>
-                    <Grid Grid.Row="1"
-                          Margin="16,0,16,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBox Text="{x:Bind ViewModel.Recipient, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                PlaceholderText="Handle or DID"
-                                automation:AutomationProperties.Name="Chat recipient"/>
-                        <Button Grid.Column="1"
-                               Margin="8,0,0,0"
-                               Content="New chat"
-                               Command="{x:Bind ViewModel.StartConversationCommand}"
-                               IsEnabled="{x:Bind ViewModel.CanStartConversation, Mode=OneWay}"
-                               automation:AutomationProperties.Name="Start new chat"/>
-                    </Grid>
+                    <Button Grid.Row="1"
+                            Margin="16,0,16,8"
+                            HorizontalAlignment="Stretch"
+                            Click="NewChat_Click"
+                            IsEnabled="{x:Bind ViewModel.CanStartConversation, Mode=OneWay}"
+                            automation:AutomationProperties.Name="Start new chat">
+                        <StackPanel Orientation="Horizontal">
+                            <FontIcon Glyph="&#xE710;"
+                                      FontSize="14"/>
+                            <TextBlock Margin="8,0,0,0"
+                                       Text="New chat"/>
+                        </StackPanel>
+                    </Button>
                     <ListView x:Name="ConversationsList"
                               Grid.Row="3"
                               ItemsSource="{x:Bind ViewModel.Conversations, Mode=OneWay}"
@@ -307,23 +304,6 @@
                               IsItemClickEnabled="False"
                               automation:AutomationProperties.Name="Direct message conversations">
                     </ListView>
-                    <StackPanel Grid.Row="2"
-                                Margin="16,0,16,8">
-                        <TextBlock Text="Choose a follower"
-                                   Style="{ThemeResource BodyTextBlockStyle}"/>
-                        <ListView x:Name="FollowersList"
-                                  ItemsSource="{x:Bind ViewModel.Followers, Mode=OneWay}"
-                                  DisplayMemberPath="DisplayLabel"
-                                  SelectionChanged="FollowersList_SelectionChanged"
-                                  SelectionMode="Single"
-                                  MaxHeight="180"
-                                  automation:AutomationProperties.Name="Followers"/>
-                        <Button Margin="0,4,0,0"
-                                HorizontalAlignment="Center"
-                                Content="Load more followers"
-                                Click="LoadMoreFollowers_Click"
-                                Visibility="{x:Bind ViewModel.HasMoreFollowers, Mode=OneWay, Converter={StaticResource VisibilityConverter}}"/>
-                    </StackPanel>
                     <Button Grid.Row="4"
                             Margin="16,8"
                             HorizontalAlignment="Center"
