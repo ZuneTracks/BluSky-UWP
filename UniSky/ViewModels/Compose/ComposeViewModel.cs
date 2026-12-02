@@ -287,28 +287,155 @@ public partial class ComposeViewModel : ViewModelBase
             .ConfigureAwait(false);
     }
 
-    // The simple method from Bluesky's docs: upload the video to the PDS as a blob and the video
-    // service processes it once the post is in the firehose.
+    private static readonly Uri VideoServiceUri = new("https://video.bsky.app");
+    private static readonly TimeSpan VideoProcessingTimeout = TimeSpan.FromMinutes(10);
+
     private async Task<ATObject> UploadVideoEmbedAsync(ComposeViewAttachmentViewModel video)
     {
-        using var stream = await video.StorageFile.OpenStreamForReadAsync()
+        var blob = await UploadVideoBlobAsync(video)
             .ConfigureAwait(false);
-        using var content = new StreamContent(stream);
-        content.Headers.ContentType = new MediaTypeHeaderValue(
-            string.IsNullOrEmpty(video.ContentType) ? "video/mp4" : video.ContentType);
-
-        var blob = (await protocolService.Protocol.UploadBlobAsync(content)
-            .ConfigureAwait(false))
-            .HandleResult();
 
         var aspectRatio = video.Width > 0 && video.Height > 0
             ? new AspectRatio(video.Width, video.Height)
             : null;
         var alt = string.IsNullOrWhiteSpace(video.AltText) ? null : video.AltText;
 
-        return new EmbedVideo(blob.Blob, null, alt, aspectRatio, null);
+        return new EmbedVideo(blob, null, alt, aspectRatio, null);
     }
 
+    private async Task<Blob> UploadVideoBlobAsync(ComposeViewAttachmentViewModel video)
+    {
+        var contentType = string.IsNullOrEmpty(video.ContentType) ? "video/mp4" : video.ContentType;
+
+        string serviceToken = null;
+        try
+        {
+            serviceToken = await GetVideoServiceTokenAsync()
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Couldn't get a video service token, uploading the video straight to the PDS.");
+        }
+
+        if (serviceToken == null)
+        {
+            // Bluesky's "simple method": the video only gets processed once the post is in the
+            // firehose, so it won't play for a while after posting.
+            using var stream = await video.StorageFile.OpenStreamForReadAsync()
+                .ConfigureAwait(false);
+            using var content = new StreamContent(stream);
+            content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+
+            return (await protocolService.Protocol.UploadBlobAsync(content)
+                .ConfigureAwait(false))
+                .HandleResult()
+                .Blob;
+        }
+
+        var jobId = await SendToVideoServiceAsync(video, contentType, serviceToken)
+            .ConfigureAwait(false);
+        return await WaitForProcessedVideoAsync(jobId)
+            .ConfigureAwait(false);
+    }
+
+    // The service token's audience is the account's PDS, which may differ from the host we talk to.
+    private async Task<string> GetVideoServiceTokenAsync()
+    {
+        var protocol = protocolService.Protocol;
+        var pdsEndpoint = protocol.Session?.DidDoc?.Service?
+            .FirstOrDefault(s => s.Id?.EndsWith("#atproto_pds", StringComparison.Ordinal) == true)?
+            .ServiceEndpoint;
+        var pdsHost = Uri.TryCreate(pdsEndpoint, UriKind.Absolute, out var pdsUri)
+            ? pdsUri.Host
+            : protocol.BaseAddress?.Host;
+        if (string.IsNullOrEmpty(pdsHost))
+            return null;
+
+        var expiry = (int)DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds();
+        var auth = (await protocol.Server.GetServiceAuthAsync(new ATDid("did:web:" + pdsHost), expiry, "com.atproto.repo.uploadBlob")
+            .ConfigureAwait(false))
+            .HandleResult();
+
+        return string.IsNullOrEmpty(auth?.Token) ? null : auth.Token;
+    }
+
+    private async Task<string> SendToVideoServiceAsync(ComposeViewAttachmentViewModel video, string contentType, string serviceToken)
+    {
+        var did = protocolService.Protocol.Session?.Did?.ToString()
+            ?? throw new InvalidOperationException("You must be signed in to post a video.");
+        var url = new Uri(VideoServiceUri,
+            "/xrpc/app.bsky.video.uploadVideo?did=" + Uri.EscapeDataString(did) +
+            "&name=" + Uri.EscapeDataString(video.StorageFile.Name));
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
+        using var stream = await video.StorageFile.OpenStreamForReadAsync()
+            .ConfigureAwait(false);
+        using var content = new StreamContent(stream);
+        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        content.Headers.ContentLength = stream.Length;
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", serviceToken);
+        request.Headers.UserAgent.TryParseAdd(Constants.UserAgent);
+
+        using var response = await http.SendAsync(request)
+            .ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync()
+            .ConfigureAwait(false);
+
+        string jobId = null, message = null;
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            var root = json.RootElement;
+            var status = root.TryGetProperty("jobStatus", out var nested) ? nested : root;
+            if (status.TryGetProperty("jobId", out var id))
+                jobId = id.GetString();
+            if (root.TryGetProperty("message", out var msg))
+                message = msg.GetString();
+            else if (status.TryGetProperty("message", out var statusMsg))
+                message = statusMsg.GetString();
+        }
+        catch (System.Text.Json.JsonException) { }
+
+        // "already_exists" comes back as an error but still carries the job, whose status has the blob.
+        if (!string.IsNullOrEmpty(jobId))
+            return jobId;
+
+        throw new InvalidOperationException(string.IsNullOrWhiteSpace(message)
+            ? $"Couldn't upload the video ({(int)response.StatusCode})."
+            : "Couldn't upload the video: " + message);
+    }
+
+    private async Task<Blob> WaitForProcessedVideoAsync(string jobId)
+    {
+        using var videoService = new ATProtocolBuilder()
+            .WithInstanceUrl(VideoServiceUri)
+            .WithUserAgent(Constants.UserAgent)
+            .Build();
+
+        var deadline = DateTime.UtcNow + VideoProcessingTimeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var status = (await videoService.Video.GetJobStatusAsync(jobId)
+                .ConfigureAwait(false))
+                .HandleResult()?
+                .JobStatus;
+
+            if (status?.Blob != null)
+                return status.Blob;
+
+            if (status?.State == "JOB_STATE_FAILED")
+                throw new InvalidOperationException("Bluesky couldn't process the video" +
+                    (string.IsNullOrWhiteSpace(status.Message ?? status.Error) ? "." : ": " + (status.Message ?? status.Error)));
+
+            await Task.Delay(1500)
+                .ConfigureAwait(false);
+        }
+
+        throw new TimeoutException("Bluesky took too long to process the video. Try again later.");
+    }
     private async Task<ATObject> UploadImageEmbedAsync()
     {
         EmbedImages embed = null;
