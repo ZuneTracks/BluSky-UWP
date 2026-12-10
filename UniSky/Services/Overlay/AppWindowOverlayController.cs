@@ -98,6 +98,7 @@ internal class AppWindowOverlayController : IOverlayController
 
     private void OnClosed(AppWindow sender, AppWindowClosedEventArgs args)
     {
+        _ = DiagnosticLog.WriteAsync($"AppWindow Closed: {control.GetType().Name}, reason={args.Reason}");
         Control.UnregisterPropertyChangedCallback(OverlayControl.TitleContentProperty, titlePropertyChangedRef);
         control.InvokeHidden();
     }

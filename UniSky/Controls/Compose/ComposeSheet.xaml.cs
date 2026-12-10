@@ -88,8 +88,18 @@ public sealed partial class ComposeSheet : SheetControl
         }
     }
 
-    private void OnHidden(IOverlayControl sender, RoutedEventArgs args)
+    private async void OnHidden(IOverlayControl sender, RoutedEventArgs args)
     {
+        await DiagnosticLog.WriteAsync($"Compose closed: closePromptRan={closePromptRan}, dirty={ViewModel?.IsDirty}, canSaveDraft={ViewModel?.CanSaveDraft}");
+
+        // Some window closes (e.g. the title bar X on a separate window) skip the save prompt
+        // entirely, so keep the post as a draft rather than silently losing it.
+        if (!closePromptRan && ViewModel is { IsDirty: true, CanSaveDraft: true } vm)
+        {
+            var saved = await vm.TrySaveDraftAsync();
+            await DiagnosticLog.WriteAsync($"Compose auto-saved draft after unprompted close: {saved}");
+        }
+
         if (Window.Current.Content is FrameworkElement element)
         {
             element.AllowDrop = false;
@@ -106,6 +116,7 @@ public sealed partial class ComposeSheet : SheetControl
     }
 
     private bool closePromptFailed;
+    private bool closePromptRan;
 
     private async void OnHiding(IOverlayControl sender, OverlayHidingEventArgs e)
     {
@@ -169,6 +180,7 @@ public sealed partial class ComposeSheet : SheetControl
         }
         finally
         {
+            closePromptRan = !e.Cancel;
             deferral.Complete();
         }
     }
