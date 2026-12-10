@@ -25,7 +25,7 @@ internal static class MuteWordsDialog
         ("30 days", TimeSpan.FromDays(30)),
     ];
 
-    public static async Task ShowAsync(string initialWord = null, bool tagsOnly = false)
+    public static async Task ShowAsync(string initialWord = null, bool tagsOnly = false, XamlRoot xamlRoot = null)
     {
         var moderation = ServiceContainer.Default.GetRequiredService<IModerationService>();
 
@@ -220,7 +220,10 @@ internal static class MuteWordsDialog
 
         try
         {
-            await dialog.ShowAsync();
+            if (xamlRoot != null)
+            dialog.XamlRoot = xamlRoot;
+
+        await dialog.ShowAsync();
         }
         catch
         {

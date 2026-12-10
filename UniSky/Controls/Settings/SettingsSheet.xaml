@@ -82,6 +82,20 @@
                           Margin="0,0,0,4" 
                           IsOn="{Binding ShowFeedContext, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 
+            <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Moderation" />
+            <Button Content="Muted words &amp; tags"
+                    HorizontalAlignment="Stretch"
+                    Margin="0,4,0,4"
+                    Click="MutedWordsButton_Click"/>
+            <Button Content="Muted accounts"
+                    HorizontalAlignment="Stretch"
+                    Margin="0,0,0,4"
+                    Click="MutedAccountsButton_Click"/>
+            <Button Content="Blocked accounts"
+                    HorizontalAlignment="Stretch"
+                    Margin="0,0,0,12"
+                    Click="BlockedAccountsButton_Click"/>
+
             <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Sheets debugger" />
             <Button Content="Open compose sheet"
                     HorizontalAlignment="Stretch"
