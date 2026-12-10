@@ -31,6 +31,11 @@ public partial class ComposeViewModel
     private string loadedDraftId;
     private List<string> loadedDraftFiles = [];
 
+    // Media this device couldn't restore (e.g. saved on another device). Kept so re-saving
+    // the draft here doesn't drop it.
+    private List<DraftEmbedImage> unrestoredImages = [];
+    private List<DraftEmbedVideo> unrestoredVideos = [];
+
     /// <summary>
     /// Drafts can't hold replies, so only new posts and quotes can be saved.
     /// </summary>
@@ -72,6 +77,17 @@ public partial class ComposeViewModel
                         (post.EmbedImages ??= []).Add(new DraftEmbedImage(localRef, attachment.AltText));
                 }
             }
+
+            var hasImages = post.EmbedImages?.Count > 0;
+            var hasVideo = post.EmbedVideos?.Count > 0;
+            if (unrestoredImages.Count > 0 && !hasVideo)
+            {
+                var room = PostEmbedImagesViewModel.GridImages - (post.EmbedImages?.Count ?? 0);
+                foreach (var image in unrestoredImages.Take(Math.Max(0, room)))
+                    (post.EmbedImages ??= []).Add(image);
+            }
+            if (unrestoredVideos.Count > 0 && !hasImages && !hasVideo)
+                post.EmbedVideos = [unrestoredVideos[0]];
 
             if (AttachedUri?.Url is Uri link)
                 post.EmbedExternals = [new DraftEmbedExternal(link.ToString())];
@@ -124,15 +140,17 @@ public partial class ComposeViewModel
 
         loadedDraftId = view.Id;
         loadedDraftFiles = [];
+        unrestoredImages = [];
+        unrestoredVideos = [];
         AttachedFiles.Clear();
         Quote = null;
         Text = "";
 
         var missing = 0;
-        var media = (post.EmbedImages ?? []).Select(i => (i.LocalRef?.Path, i.Alt))
-            .Concat((post.EmbedVideos ?? []).Select(v => (v.LocalRef?.Path, v.Alt)));
+        var media = (post.EmbedImages ?? []).Select(i => (i.LocalRef?.Path, i.Alt, (object)i))
+            .Concat((post.EmbedVideos ?? []).Select(v => (v.LocalRef?.Path, v.Alt, (object)v)));
         await DiagnosticLog.WriteAsync($"Draft open: id={view.Id}, images={post.EmbedImages?.Count ?? 0}, videos={post.EmbedVideos?.Count ?? 0}");
-        foreach (var (path, alt) in media)
+        foreach (var (path, alt, original) in media)
         {
             try
             {
@@ -145,6 +163,10 @@ public partial class ComposeViewModel
             catch (Exception ex)
             {
                 missing++;
+                if (original is DraftEmbedImage image)
+                    unrestoredImages.Add(image);
+                else if (original is DraftEmbedVideo video)
+                    unrestoredVideos.Add(video);
                 await DiagnosticLog.WriteExceptionAsync($"Draft open: couldn't restore '{path ?? "(no path)"}'", ex);
             }
         }
@@ -169,8 +191,8 @@ public partial class ComposeViewModel
         if (missing > 0)
         {
             SetErrored(new InvalidOperationException(missing == 1
-                ? "1 image or video couldn't be restored. It may have been saved on another device."
-                : $"{missing} images or videos couldn't be restored. They may have been saved on another device."));
+                ? "1 image or video couldn't be restored here. It may have been saved on another device, and will stay in the draft."
+                : $"{missing} images or videos couldn't be restored here. They may have been saved on another device, and will stay in the draft."));
         }
     }
 
@@ -201,6 +223,8 @@ public partial class ComposeViewModel
             await DeleteLocalFilesAsync(loadedDraftFiles).ConfigureAwait(false);
             loadedDraftId = null;
             loadedDraftFiles = [];
+            unrestoredImages = [];
+            unrestoredVideos = [];
         }
         catch (Exception ex)
         {
