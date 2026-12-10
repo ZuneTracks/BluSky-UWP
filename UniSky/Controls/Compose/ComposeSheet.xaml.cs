@@ -64,6 +64,7 @@ public sealed partial class ComposeSheet : SheetControl
 
     private void OnShowing(IOverlayControl sender, OverlayShowingEventArgs e)
     {
+        _ = DiagnosticLog.WriteAsync($"Compose opening: controller={Controller?.GetType().Name ?? "none"}, parameter={e.Parameter?.GetType().Name ?? "none"}");
         if (Window.Current.Content is FrameworkElement element)
         {
             element.AllowDrop = true;

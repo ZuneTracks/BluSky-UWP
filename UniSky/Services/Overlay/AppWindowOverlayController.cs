@@ -76,6 +76,7 @@ internal class AppWindowOverlayController : IOverlayController
 
     public async Task<bool> TryHideAsync()
     {
+        await DiagnosticLog.WriteAsync($"AppWindow TryHideAsync: {control.GetType().Name}");
         if (await control.InvokeHidingAsync())
         {
             await appWindow.CloseAsync();
@@ -88,6 +89,7 @@ internal class AppWindowOverlayController : IOverlayController
     private async void OnCloseRequested(AppWindow sender, AppWindowCloseRequestedEventArgs args)
     {
         var deferral = args.GetDeferral();
+        await DiagnosticLog.WriteAsync($"AppWindow CloseRequested: {control.GetType().Name}");
         if (!await control.InvokeHidingAsync())
             args.Cancel = true;
 

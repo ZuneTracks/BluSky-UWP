@@ -45,10 +45,14 @@ public sealed partial class SettingsSheet : SheetControl
     {
         try
         {
+            await DiagnosticLog.WriteAsync("Diagnostic log copied from Settings.");
             var log = await DiagnosticLog.ReadAsync();
+            if (DiagnosticLog.LastWriteError is { } writeError)
+                log += Environment.NewLine + "Last log write error: " + writeError;
+
             if (string.IsNullOrWhiteSpace(log))
             {
-                ShowDiagnosticsStatus("The diagnostic log is empty.");
+                ShowDiagnosticsStatus("The diagnostic log is empty, and no write errors were recorded.");
                 return;
             }
 

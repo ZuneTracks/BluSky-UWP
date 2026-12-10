@@ -10,6 +10,9 @@ public static class DiagnosticLog
     private const string FileName = "unisky-diagnostics.log";
     private static readonly SemaphoreSlim writeSemaphore = new(1, 1);
 
+    /// <summary>The last error hit while writing the log, if any.</summary>
+    public static string LastWriteError { get; private set; }
+
     public static Task WriteAsync(string message)
         => WriteCoreAsync("INFO", message, null);
 
@@ -63,9 +66,10 @@ public static class DiagnosticLog
 
             await FileIO.AppendTextAsync(file, entry + Environment.NewLine).AsTask().ConfigureAwait(false);
         }
-        catch
+        catch (Exception ex)
         {
             // Diagnostics must never cause a second application failure.
+            LastWriteError = $"{DateTimeOffset.Now:O} {ex.GetType().Name}: {ex.Message}";
         }
         finally
         {
