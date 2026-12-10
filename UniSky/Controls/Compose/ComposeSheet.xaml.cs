@@ -108,7 +108,33 @@ public sealed partial class ComposeSheet : SheetControl
         var deferral = e.GetDeferral();
         try
         {
-            if (ViewModel.IsDirty)
+            if (ViewModel.IsDirty && ViewModel.CanSaveDraft)
+            {
+                var saveDialog = new ContentDialog
+                {
+                    Title = "Save draft?",
+                    Content = new TextBlock
+                    {
+                        Text = "Save this post to finish later, or discard it.",
+                        TextWrapping = TextWrapping.WrapWholeWords
+                    },
+                    PrimaryButtonText = "Save draft",
+                    SecondaryButtonText = "Discard",
+                    CloseButtonText = "Cancel",
+                    DefaultButton = ContentDialogButton.Primary
+                };
+                if (DialogRoot is { } root)
+                    saveDialog.XamlRoot = root;
+
+                var result = await saveDialog.ShowAsync();
+                if (result == ContentDialogResult.None ||
+                    (result == ContentDialogResult.Primary && !await ViewModel.TrySaveDraftAsync()))
+                {
+                    e.Cancel = true;
+                    return;
+                }
+            }
+            else if (ViewModel.IsDirty)
             {
                 var discardDraftDialog = new ComposeDiscardDraftDialog();
                 if (Controller != null && ApiInformation.IsApiContractPresent(typeof(UniversalApiContract).FullName, 8))
@@ -125,6 +151,41 @@ public sealed partial class ComposeSheet : SheetControl
         {
             deferral.Complete();
         }
+    }
+
+    private XamlRoot DialogRoot
+        => Controller != null && ApiInformation.IsApiContractPresent(typeof(UniversalApiContract).FullName, 8)
+            ? Controller.Root.XamlRoot
+            : null;
+
+    private async void DraftsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var draft = await DraftsDialog.ShowAsync(DialogRoot);
+        if (draft == null)
+            return;
+
+        if (ViewModel.IsDirty)
+        {
+            var confirm = new ContentDialog
+            {
+                Title = "Replace your post?",
+                Content = new TextBlock
+                {
+                    Text = "Opening this draft will replace what you've written.",
+                    TextWrapping = TextWrapping.WrapWholeWords
+                },
+                PrimaryButtonText = "Replace",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (DialogRoot is { } root)
+                confirm.XamlRoot = root;
+
+            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+                return;
+        }
+
+        await ViewModel.LoadDraftAsync(draft);
     }
 
     private void HandleDrag(object sender, DragEventArgs e)

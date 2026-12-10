@@ -220,6 +220,9 @@ public partial class ComposeViewModel : ViewModelBase
                 .ConfigureAwait(false))
                 .HandleResult();
 
+            await DeleteLoadedDraftAsync()
+                .ConfigureAwait(false);
+
             Text = "";
             syncContext.Post(async () =>
             {

@@ -355,6 +355,8 @@
     <Compile Include="ViewModels\Posts\PostInteractionsPageViewModel.cs" />
     <Compile Include="ViewModels\PagedItemCollection.cs" />
     <Compile Include="ViewModels\Search\TrendViewModel.cs" />
+    <Compile Include="ViewModels\Compose\ComposeViewModel.Drafts.cs" />
+    <Compile Include="Controls\Compose\DraftsDialog.cs" />
     <Compile Include="Pages\ListPage.xaml.cs">
       <DependentUpon>ListPage.xaml</DependentUpon>
     </Compile>
