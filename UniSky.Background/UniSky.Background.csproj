@@ -123,6 +123,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="BadgeBackgroundTask.cs" />
+    <Compile Include="MentionTileUpdater.cs" />
     <Compile Include="NotificationToaster.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

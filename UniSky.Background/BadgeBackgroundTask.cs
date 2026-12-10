@@ -45,6 +45,7 @@ public sealed class BadgeBackgroundTask : IBackgroundTask
 
             var sessions = sessionService.EnumerateAllSessions().ToList();
             var toaster = new NotificationToaster(settings, logger, options, showAccount: sessions.Count > 1);
+            var tile = new MentionTileUpdater(settings, logger);
 
             foreach (var session in sessions)
             {
@@ -83,11 +84,17 @@ public sealed class BadgeBackgroundTask : IBackgroundTask
                 catch (Exception ex)
                 {
                     logger.LogError(ex, "Failed to fetch notifications for {Did}", session.DID);
-                    continue;
                 }
+
+                await tile.CollectAsync(protocolService.Protocol, session).ConfigureAwait(false);
             }
 
             badgeService.UpdateBadge(badgeCount);
+
+            if (sessions.Count == 0)
+                MentionTileUpdater.Clear(settings);
+            else
+                tile.Apply(showAccount: sessions.Count > 1);
         }
         catch (Exception ex)
         {
