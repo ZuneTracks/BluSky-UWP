@@ -9,6 +9,7 @@ using FishyFlip.Lexicon.Com.Atproto.Repo;
 using FishyFlip.Models;
 using FishyFlip.Tools;
 using Microsoft.Extensions.Logging;
+using UniSky.Helpers;
 using UniSky.Services.Navigation;
 using UniSky.ViewModels.Posts;
 using Windows.Security.ExchangeActiveSyncProvisioning;
@@ -62,6 +63,7 @@ public partial class ComposeViewModel
                 {
                     var copy = await attachment.StorageFile.CopyAsync(folder, attachment.StorageFile.Name, NameCollisionOption.GenerateUniqueName);
                     files.Add(copy.Path);
+                    await DiagnosticLog.WriteAsync($"Draft save: copied {attachment.AttachmentType} '{attachment.StorageFile.Path}' to '{copy.Path}'");
 
                     var localRef = new DraftEmbedLocalRef(copy.Path);
                     if (attachment.AttachmentType == ComposeViewAttachmentType.Video)
@@ -95,6 +97,7 @@ public partial class ComposeViewModel
             }
 
             // The previous save's copies are no longer referenced.
+            await DiagnosticLog.WriteAsync($"Draft save: id={loadedDraftId}, files={files.Count}, removing old copies: {string.Join(", ", loadedDraftFiles.Except(files))}");
             await DeleteLocalFilesAsync(loadedDraftFiles.Except(files));
             loadedDraftFiles = files;
             return true;
@@ -128,18 +131,21 @@ public partial class ComposeViewModel
         var missing = 0;
         var media = (post.EmbedImages ?? []).Select(i => (i.LocalRef?.Path, i.Alt))
             .Concat((post.EmbedVideos ?? []).Select(v => (v.LocalRef?.Path, v.Alt)));
+        await DiagnosticLog.WriteAsync($"Draft open: id={view.Id}, images={post.EmbedImages?.Count ?? 0}, videos={post.EmbedVideos?.Count ?? 0}");
         foreach (var (path, alt) in media)
         {
             try
             {
+                await DiagnosticLog.WriteAsync($"Draft open: restoring '{path ?? "(no path)"}'");
                 var file = await StorageFile.GetFileFromPathAsync(path);
                 AddFile(file, false);
                 AttachedFiles[AttachedFiles.Count - 1].AltText = alt;
                 loadedDraftFiles.Add(path);
             }
-            catch
+            catch (Exception ex)
             {
                 missing++;
+                await DiagnosticLog.WriteExceptionAsync($"Draft open: couldn't restore '{path ?? "(no path)"}'", ex);
             }
         }
 
