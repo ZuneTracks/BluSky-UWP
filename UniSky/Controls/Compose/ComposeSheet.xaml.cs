@@ -1,4 +1,5 @@
 ﻿using System;
+using UniSky.Helpers;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -103,11 +104,18 @@ public sealed partial class ComposeSheet : SheetControl
         PrimaryTextBox.Focus(FocusState.Programmatic);
     }
 
+    private bool closePromptFailed;
+
     private async void OnHiding(IOverlayControl sender, OverlayHidingEventArgs e)
     {
         var deferral = e.GetDeferral();
         try
         {
+            await DiagnosticLog.WriteAsync($"Compose closing: controller={Controller?.GetType().Name ?? "none"}, dirty={ViewModel?.IsDirty}, canSaveDraft={ViewModel?.CanSaveDraft}, textLength={ViewModel?.Text?.Length ?? 0}, attachments={ViewModel?.AttachedFiles?.Count ?? 0}, reply={ViewModel?.ReplyTo != null}, promptFailedBefore={closePromptFailed}, xamlRoot={DialogRoot != null}");
+
+            if (closePromptFailed)
+                return;
+
             if (ViewModel.IsDirty && ViewModel.CanSaveDraft)
             {
                 var saveDialog = new ContentDialog
@@ -127,6 +135,7 @@ public sealed partial class ComposeSheet : SheetControl
                     saveDialog.XamlRoot = root;
 
                 var result = await saveDialog.ShowAsync();
+                await DiagnosticLog.WriteAsync($"Compose save prompt result: {result}");
                 if (result == ContentDialogResult.None ||
                     (result == ContentDialogResult.Primary && !await ViewModel.TrySaveDraftAsync()))
                 {
@@ -146,6 +155,16 @@ public sealed partial class ComposeSheet : SheetControl
                     return;
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            await DiagnosticLog.WriteExceptionAsync("Compose close prompt failed", ex);
+
+            // Keep the post open and show why, rather than silently losing it.
+            // Closing again skips the prompt so the composer can't get stuck.
+            closePromptFailed = true;
+            e.Cancel = true;
+            ViewModel.ReportError(new InvalidOperationException("Couldn't show the save prompt: " + ex.Message + " Close again to discard.", ex));
         }
         finally
         {

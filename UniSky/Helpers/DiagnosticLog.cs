@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Storage;
@@ -15,6 +15,36 @@ public static class DiagnosticLog
 
     public static Task WriteExceptionAsync(string operation, Exception exception)
         => WriteCoreAsync("ERROR", operation, exception);
+
+    public static async Task<string> ReadAsync()
+    {
+        await writeSemaphore.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (await ApplicationData.Current.LocalFolder.TryGetItemAsync(FileName).AsTask().ConfigureAwait(false) is not StorageFile file)
+                return string.Empty;
+
+            return await FileIO.ReadTextAsync(file).AsTask().ConfigureAwait(false);
+        }
+        finally
+        {
+            writeSemaphore.Release();
+        }
+    }
+
+    public static async Task ClearAsync()
+    {
+        await writeSemaphore.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (await ApplicationData.Current.LocalFolder.TryGetItemAsync(FileName).AsTask().ConfigureAwait(false) is StorageFile file)
+                await file.DeleteAsync().AsTask().ConfigureAwait(false);
+        }
+        finally
+        {
+            writeSemaphore.Release();
+        }
+    }
 
     private static async Task WriteCoreAsync(string level, string message, Exception exception)
     {

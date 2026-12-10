@@ -96,6 +96,21 @@
                     Margin="0,0,0,12"
                     Click="BlockedAccountsButton_Click"/>
 
+            <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Diagnostics" />
+            <Button Content="Copy diagnostic log"
+                    HorizontalAlignment="Stretch"
+                    Margin="0,4,0,4"
+                    Click="CopyDiagnosticsButton_Click"/>
+            <Button Content="Clear diagnostic log"
+                    HorizontalAlignment="Stretch"
+                    Margin="0,0,0,4"
+                    Click="ClearDiagnosticsButton_Click"/>
+            <TextBlock x:Name="DiagnosticsStatus"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,12"
+                       Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                       Visibility="Collapsed"/>
+
             <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Sheets debugger" />
             <Button Content="Open compose sheet"
                     HorizontalAlignment="Stretch"

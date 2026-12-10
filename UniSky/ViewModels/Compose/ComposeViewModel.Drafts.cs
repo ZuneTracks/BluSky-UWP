@@ -36,6 +36,9 @@ public partial class ComposeViewModel
     public bool CanSaveDraft
         => ReplyTo == null;
 
+    public void ReportError(Exception ex)
+        => SetErrored(ex);
+
     /// <summary>
     /// Saves what's been written as a draft, updating the draft it came from if there is one.
     /// Returns <see langword="false"/> and shows the error if it fails.

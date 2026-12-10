@@ -1,4 +1,5 @@
 ﻿using System;
+using UniSky.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using UniSky.Controls.Moderation;
 using UniSky.Controls.Overlay;
@@ -39,6 +40,48 @@ public sealed partial class SettingsSheet : SheetControl
 
     private async void BlockedAccountsButton_Click(object sender, RoutedEventArgs e)
         => await AccountListDialog.ShowBlockedAsync(DialogRoot);
+
+    private async void CopyDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var log = await DiagnosticLog.ReadAsync();
+            if (string.IsNullOrWhiteSpace(log))
+            {
+                ShowDiagnosticsStatus("The diagnostic log is empty.");
+                return;
+            }
+
+            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetText(log);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
+            ShowDiagnosticsStatus($"Copied {log.Length:N0} characters to the clipboard.");
+        }
+        catch (Exception ex)
+        {
+            ShowDiagnosticsStatus("Couldn't copy the log: " + ex.Message);
+        }
+    }
+
+    private async void ClearDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await DiagnosticLog.ClearAsync();
+            ShowDiagnosticsStatus("Diagnostic log cleared.");
+        }
+        catch (Exception ex)
+        {
+            ShowDiagnosticsStatus("Couldn't clear the log: " + ex.Message);
+        }
+    }
+
+    private void ShowDiagnosticsStatus(string text)
+    {
+        DiagnosticsStatus.Text = text ?? string.Empty;
+        DiagnosticsStatus.Visibility = Visibility.Visible;
+    }
 
     private async void OnHiding(IOverlayControl sender, OverlayHidingEventArgs args)
     {
