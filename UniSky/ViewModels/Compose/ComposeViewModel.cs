@@ -663,8 +663,13 @@ public partial class ComposeViewModel : ViewModelBase
             throw new InvalidOperationException(resources.GetString("E_FileUnavailable"));
 
         // TODO: may not always cover webp/avif. dig into this.
-        var type = storageFile.ContentType.StartsWith("image/") ? ComposeViewAttachmentType.Image :
-                   storageFile.ContentType.StartsWith("video") ? ComposeViewAttachmentType.Video :
+        // Windows doesn't always report a content type (e.g. camera HEIC copies), so fall back to the extension.
+        var contentType = storageFile.ContentType ?? "";
+        var extension = System.IO.Path.GetExtension(storageFile.Name ?? "").ToLowerInvariant();
+        var type = contentType.StartsWith("image/") ? ComposeViewAttachmentType.Image :
+                   contentType.StartsWith("video") ? ComposeViewAttachmentType.Video :
+                   IMAGE_FILE_EXTENSIONS.Contains(extension) || extension is ".heic" or ".heif" ? ComposeViewAttachmentType.Image :
+                   VIDEO_FILE_EXTENSIONS.Contains(extension) ? ComposeViewAttachmentType.Video :
                    throw new InvalidOperationException(resources.GetString("E_NonImageOrVideo"));
 
         if (type == ComposeViewAttachmentType.Image)
