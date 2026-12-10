@@ -349,6 +349,11 @@
     <Compile Include="Pages\ListsPage.xaml.cs">
       <DependentUpon>ListsPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Pages\PostInteractionsPage.xaml.cs">
+      <DependentUpon>PostInteractionsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="ViewModels\Posts\PostInteractionsPageViewModel.cs" />
+    <Compile Include="ViewModels\PagedItemCollection.cs" />
     <Compile Include="Pages\ListPage.xaml.cs">
       <DependentUpon>ListPage.xaml</DependentUpon>
     </Compile>
@@ -724,6 +729,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Pages\ListsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Pages\PostInteractionsPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -316,6 +316,17 @@ public partial class PostViewModel : ViewModelBase, IRoutable
     }
 
     [RelayCommand]
+    private void ViewInteractions()
+    {
+        var kind = LikeCount > 0 || (RetweetCount == 0 && (View?.QuoteCount ?? 0) == 0) ? RouteKinds.LikedBy
+            : RetweetCount > 0 ? RouteKinds.RepostedBy
+            : RouteKinds.Quotes;
+
+        if (Routes.PostInteractions(Uri, kind) is { } request)
+            Navigate(request);
+    }
+
+    [RelayCommand]
     private async Task TranslateAsync()
     {
         var language = Windows.Globalization.ApplicationLanguages.Languages.FirstOrDefault() ?? "en";

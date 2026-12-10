@@ -1,4 +1,4 @@
-namespace UniSky.Services.Navigation;
+﻿namespace UniSky.Services.Navigation;
 
 /// <summary>
 /// The set of destinations a <see cref="NavigationRoute"/> can point at.
@@ -14,4 +14,7 @@ public static class RouteKinds
     public const string Search = "search";
     public const string Notifications = "notifications";
     public const string Bookmarks = "bookmarks";
+    public const string LikedBy = "liked-by";
+    public const string RepostedBy = "reposted-by";
+    public const string Quotes = "quotes";
 }

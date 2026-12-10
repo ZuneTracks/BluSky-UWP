@@ -1,0 +1,179 @@
+﻿<Page
+    x:Class="UniSky.Pages.PostInteractionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:datatemplates="using:UniSky.DataTemplates"
+    xmlns:extensions="using:UniSky.Extensions"
+    xmlns:profiles="using:UniSky.ViewModels.Profile"
+    mc:Ignorable="d">
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <FeedTemplates xmlns="using:UniSky.Templates"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <DataTemplate x:Key="InteractionProfileTemplate"
+                          x:DataType="profiles:ProfileViewModel">
+                <Grid Margin="12,8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Ellipse x:Name="ProfileImage"
+                             Width="42"
+                             Height="42"
+                             Margin="0,0,12,0"
+                             Grid.RowSpan="2">
+                        <Ellipse.Fill>
+                            <ImageBrush>
+                                <ImageBrush.ImageSource>
+                                    <BitmapImage UriSource="{Binding AvatarUrl}"
+                                                 DecodePixelWidth="48"
+                                                 DecodePixelHeight="48"
+                                                 DecodePixelType="Logical"/>
+                                </ImageBrush.ImageSource>
+                            </ImageBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+
+                    <TextBlock Grid.Column="1"
+                               Style="{ThemeResource BaseTextBlockStyle}"
+                               Text="{Binding Name}"
+                               VerticalAlignment="Bottom"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <TextBlock Grid.Row="1"
+                               Grid.Column="1"
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource ApplicationSecondaryForegroundThemeBrush}"
+                               Text="{Binding Handle}"
+                               VerticalAlignment="Top"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"/>
+                </Grid>
+            </DataTemplate>
+
+            <datatemplates:FeedItemTemplateSelector x:Key="InteractionItemTemplateSelector"
+                                                    FeedPostTemplate="{StaticResource FeedItemContentTemplate}"
+                                                    FeedProfileTemplate="{StaticResource InteractionProfileTemplate}"/>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid MaxWidth="600">
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="TitleBarPadding" Height="0"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border x:Name="HeaderBackground"
+                    Grid.RowSpan="3"
+                    Background="{ThemeResource GenericPageHeaderBackgroundBrush}"
+                    BorderBrush="{ThemeResource SystemControlRevealSeparatorBrush}"
+                    extensions:Hairline.BorderThickness="1,0,1,1"/>
+
+            <Border Grid.Row="1" Padding="{ThemeResource GenericPageHeaderMargin}">
+                <TextBlock Margin="12,4,0,8"
+                           Text="POST INTERACTIONS"
+                           Style="{ThemeResource BaseTextBlockStyle}"/>
+            </Border>
+
+            <Grid Grid.Row="2"
+                  BorderBrush="{ThemeResource SystemControlRevealSeparatorBrush}"
+                  extensions:Hairline.BorderThickness="0,1,0,0"
+                  Padding="6,2">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Tabs, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="4,0,0,0">
+                                <RadioButton Content="{Binding Name}"
+                                             GroupName="PostInteractionsTab"
+                                             Style="{ThemeResource FooterRadioButtonRevealStyle}"
+                                             FontSize="{ThemeResource ContentControlFontSize}"
+                                             FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                             IsChecked="{Binding Selected, Mode=TwoWay}"
+                                             Padding="12,8"
+                                             extensions:Hairline.Margin="0,-1,0,-1"/>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Grid>
+
+        <ListView x:Name="RootList"
+                  Style="{StaticResource FeedListViewStyle}"
+                  Grid.Row="1"
+                  Canvas.ZIndex="-1"
+                  IsItemClickEnabled="True"
+                  ItemsSource="{x:Bind ViewModel.SelectedTab.Items, Mode=OneWay}"
+                  ItemTemplateSelector="{StaticResource InteractionItemTemplateSelector}"
+                  ItemClick="RootList_ItemClick"/>
+
+        <TextBlock Grid.Row="1"
+                   MaxWidth="600"
+                   Margin="12,24"
+                   HorizontalAlignment="Center"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{ThemeResource ApplicationSecondaryForegroundThemeBrush}"
+                   Text="{x:Bind ViewModel.SelectedTab.EmptyText, Mode=OneWay}"
+                   Visibility="{x:Bind ViewModel.SelectedTab.IsEmpty, Mode=OneWay}"/>
+
+        <TextBlock Grid.Row="1"
+                   MaxWidth="600"
+                   Margin="12,24"
+                   HorizontalAlignment="Center"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                   Text="{x:Bind ViewModel.SelectedTab.Error.Message, Mode=OneWay}"
+                   Visibility="{x:Bind ViewModel.SelectedTab.IsErrored, Mode=OneWay}"/>
+
+        <ProgressBar Grid.Row="1"
+                     MaxWidth="600"
+                     VerticalAlignment="Top"
+                     IsIndeterminate="{x:Bind ViewModel.SelectedTab.IsLoading, Mode=OneWay}"
+                     Background="Transparent"/>
+
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Small">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="HeaderBackground.(extensions:Hairline.BorderThickness)" Value="0,0,0,1"/>
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Medium">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="621" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="HeaderBackground.(extensions:Hairline.BorderThickness)" Value="1,0,1,1"/>
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+    </Grid>
+</Page>

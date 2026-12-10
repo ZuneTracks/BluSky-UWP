@@ -1,4 +1,4 @@
-using FishyFlip.Lexicon;
+﻿using FishyFlip.Lexicon;
 using FishyFlip.Lexicon.App.Bsky.Feed;
 using FishyFlip.Lexicon.App.Bsky.Graph;
 using FishyFlip.Models;
@@ -32,6 +32,15 @@ public static class Routes
     public static NavigationRequest Thread(ATUri uri, PostView payload = null)
         => NavigationRoute.TryFromAtUri(uri, out var route)
             ? new NavigationRequest(route) { Payload = payload }
+            : null;
+
+    /// <summary>
+    /// Who liked, reposted or quoted a post. <paramref name="kind"/> is one of
+    /// <see cref="RouteKinds.LikedBy"/>, <see cref="RouteKinds.RepostedBy"/> or <see cref="RouteKinds.Quotes"/>.
+    /// </summary>
+    public static NavigationRequest PostInteractions(ATUri uri, string kind)
+        => NavigationRoute.TryFromAtUri(uri, out var route) && route.Kind == RouteKinds.Post
+            ? new NavigationRequest(NavigationRoute.PostInteractions(kind, route.Actor, route.Rkey))
             : null;
 
     public static NavigationRequest Thread(PostView post)

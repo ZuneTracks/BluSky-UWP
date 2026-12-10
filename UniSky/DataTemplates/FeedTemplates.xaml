@@ -81,6 +81,11 @@
             </MenuFlyoutItem.Icon>
         </MenuFlyoutItem>
         <MenuFlyoutItem Text="Translate" Icon="Globe" Command="{Binding TranslateCommand}"/>
+        <MenuFlyoutItem Text="Likes, reposts &amp; quotes" Command="{Binding ViewInteractionsCommand}">
+            <MenuFlyoutItem.Icon>
+                <FontIcon Glyph="&#xE716;"/>
+            </MenuFlyoutItem.Icon>
+        </MenuFlyoutItem>
         <MenuFlyoutSeparator/>
         <MenuFlyoutItem x:Uid="FeedMoreMuteItem" Text="Mute Thread" Icon="Mute"
                         Command="{Binding ToggleMuteThreadCommand}"
@@ -124,6 +129,11 @@
             </MenuFlyoutItem.Icon>
         </MenuFlyoutItem>
         <MenuFlyoutItem Text="Translate" Icon="Globe" Command="{Binding TranslateCommand}"/>
+        <MenuFlyoutItem Text="Likes, reposts &amp; quotes" Command="{Binding ViewInteractionsCommand}">
+            <MenuFlyoutItem.Icon>
+                <FontIcon Glyph="&#xE716;"/>
+            </MenuFlyoutItem.Icon>
+        </MenuFlyoutItem>
         <MenuFlyoutSeparator/>
         <MenuFlyoutItem x:Uid="FeedMoreMuteItem" Text="Mute Thread" Icon="Mute"
                         Command="{Binding ToggleMuteThreadCommand}"

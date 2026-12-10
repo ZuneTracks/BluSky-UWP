@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UniSky.Pages;
 using UniSky.Services.Navigation;
@@ -17,6 +17,9 @@ internal class RouteTable : IRouteTable
         Map(RouteKinds.Feed, typeof(FeedsPage));
         Map(RouteKinds.List, typeof(ListPage));
         // Searches with a query (and hashtags) open a results page in the current tab.
+        Map(RouteKinds.LikedBy, typeof(PostInteractionsPage));
+        Map(RouteKinds.RepostedBy, typeof(PostInteractionsPage));
+        Map(RouteKinds.Quotes, typeof(PostInteractionsPage));
         Map(RouteKinds.Search, typeof(SearchPage));
         Map(RouteKinds.Tag, typeof(SearchPage));
     }

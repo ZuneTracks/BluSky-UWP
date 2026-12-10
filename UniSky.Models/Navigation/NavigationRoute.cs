@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
@@ -18,6 +18,7 @@ namespace UniSky.Services.Navigation;
 /// <code>
 /// unisky:///profile/{actor}
 /// unisky:///profile/{actor}/post/{rkey}
+/// unisky:///profile/{actor}/post/{rkey}/liked-by (also reposted-by, quotes)
 /// unisky:///profile/{actor}/feed/{rkey}
 /// unisky:///profile/{actor}/lists/{rkey}
 /// unisky:///tag/{tag}
@@ -64,7 +65,7 @@ public sealed class NavigationRoute : IEquatable<NavigationRoute>
     /// The DID or handle this route is scoped to, for profile, post, feed and list routes.
     /// </summary>
     public string? Actor
-        => Kind is RouteKinds.Profile or RouteKinds.Post or RouteKinds.Feed or RouteKinds.List
+        => Kind is RouteKinds.Profile or RouteKinds.Post or RouteKinds.Feed or RouteKinds.List || IsPostInteractions
             ? Segments[0]
             : null;
 
@@ -72,9 +73,15 @@ public sealed class NavigationRoute : IEquatable<NavigationRoute>
     /// The record key, for post, feed and list routes.
     /// </summary>
     public string? Rkey
-        => Kind is RouteKinds.Post or RouteKinds.Feed or RouteKinds.List
+        => Kind is RouteKinds.Post or RouteKinds.Feed or RouteKinds.List || IsPostInteractions
             ? Segments[1]
             : null;
+
+    /// <summary>
+    /// Whether this route lists who liked, reposted or quoted a post.
+    /// </summary>
+    public bool IsPostInteractions
+        => Kind is RouteKinds.LikedBy or RouteKinds.RepostedBy or RouteKinds.Quotes;
 
     #region Factories
 
@@ -101,6 +108,15 @@ public sealed class NavigationRoute : IEquatable<NavigationRoute>
 
     public static NavigationRoute List(string actor, string rkey)
         => new(RouteKinds.List, [Require(actor, nameof(actor)), Require(rkey, nameof(rkey))], NoQuery);
+
+    /// <param name="kind"><see cref="RouteKinds.LikedBy"/>, <see cref="RouteKinds.RepostedBy"/> or <see cref="RouteKinds.Quotes"/>.</param>
+    public static NavigationRoute PostInteractions(string kind, string actor, string rkey)
+    {
+        if (kind is not (RouteKinds.LikedBy or RouteKinds.RepostedBy or RouteKinds.Quotes))
+            throw new ArgumentException("Not a post interactions route kind.", nameof(kind));
+
+        return new(kind, [Require(actor, nameof(actor)), Require(rkey, nameof(rkey))], NoQuery);
+    }
 
     public static NavigationRoute Tag(string tag)
         => new(RouteKinds.Tag, [Require(tag, nameof(tag))], NoQuery);
@@ -169,7 +185,7 @@ public sealed class NavigationRoute : IEquatable<NavigationRoute>
     {
         var collection = Kind switch
         {
-            RouteKinds.Post => PostCollection,
+            RouteKinds.Post or RouteKinds.LikedBy or RouteKinds.RepostedBy or RouteKinds.Quotes => PostCollection,
             RouteKinds.Feed => FeedCollection,
             RouteKinds.List => ListCollection,
             _ => null
@@ -216,6 +232,12 @@ public sealed class NavigationRoute : IEquatable<NavigationRoute>
                 break;
             case RouteKinds.Post:
                 builder.Append("/profile/").Append(Escape(Segments[0])).Append("/post/").Append(Escape(Segments[1]));
+                break;
+            case RouteKinds.LikedBy:
+            case RouteKinds.RepostedBy:
+            case RouteKinds.Quotes:
+                builder.Append("/profile/").Append(Escape(Segments[0])).Append("/post/").Append(Escape(Segments[1]))
+                       .Append('/').Append(Kind);
                 break;
             case RouteKinds.Feed:
                 builder.Append("/profile/").Append(Escape(Segments[0])).Append("/feed/").Append(Escape(Segments[1]));
@@ -345,6 +367,15 @@ public sealed class NavigationRoute : IEquatable<NavigationRoute>
                 };
 
                 return route != null;
+
+            case RouteKinds.Profile when segments.Length == 5
+                && segments[2].Equals("post", StringComparison.OrdinalIgnoreCase):
+                var interaction = segments[4].ToLowerInvariant();
+                if (interaction is not (RouteKinds.LikedBy or RouteKinds.RepostedBy or RouteKinds.Quotes))
+                    return false;
+
+                route = PostInteractions(interaction, segments[1], segments[3]);
+                return true;
 
             default:
                 return false;
