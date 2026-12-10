@@ -9,6 +9,7 @@
     xmlns:datatemplates="using:UniSky.DataTemplates"
     xmlns:extensions="using:UniSky.Extensions"
     xmlns:profiles="using:UniSky.ViewModels.Profile"
+    xmlns:search="using:UniSky.ViewModels.Search"
     xmlns:w1809="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract, 7)"
     mc:Ignorable="d"
     NavigationCacheMode="Required">
@@ -159,6 +160,51 @@
                   ItemTemplateSelector="{StaticResource FeedItemTemplateSelector}"
                   Loaded="RootList_Loaded"
                   ItemClick="RootList_ItemClick">
+        </ListView>
+
+        <ListView x:Name="TrendsList"
+                  Grid.Row="1"
+                  MaxWidth="600"
+                  Padding="0,8,0,0"
+                  SelectionMode="None"
+                  IsItemClickEnabled="True"
+                  ItemsSource="{x:Bind ViewModel.Trends}"
+                  Visibility="{x:Bind ViewModel.ShowTrends, Mode=OneWay}"
+                  ItemClick="TrendsList_ItemClick">
+            <ListView.Header>
+                <TextBlock Margin="12,4,12,8"
+                           Text="Trending"
+                           Style="{ThemeResource SubtitleTextBlockStyle}"/>
+            </ListView.Header>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Padding" Value="12,8"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="search:TrendViewModel">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="32"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Rank}"
+                                   Style="{ThemeResource BaseTextBlockStyle}"
+                                   Foreground="{ThemeResource ApplicationSecondaryForegroundThemeBrush}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{x:Bind DisplayName}"
+                                       Style="{ThemeResource BaseTextBlockStyle}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{x:Bind Details}"
+                                       Style="{ThemeResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource ApplicationSecondaryForegroundThemeBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Visibility="{x:Bind HasDetails}"/>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
         </ListView>
 
         <ProgressBar Grid.Row="3"

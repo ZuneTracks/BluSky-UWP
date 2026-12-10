@@ -99,6 +99,13 @@ public sealed partial class SearchPage : Page, IScrollToTop
         ViewModel.DoQuery(args.QueryText);
     }
 
+    private void TrendsList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        ViewModel.OpenTrend(e.ClickedItem as TrendViewModel);
+        if (ViewModel.HasQuery)
+            SearchBox.Text = ViewModel.SearchQuery ?? "";
+    }
+
     private void RootList_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is ProfileViewModel profile)
