@@ -33,19 +33,10 @@ internal static class AccountListDialog
         var shown = 0;
 
         var list = new StackPanel();
-        var scroller = new ScrollViewer
+        var progress = new TextBlock
         {
-            Content = list,
-            MaxHeight = 400,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
-
-        var progress = new ProgressRing
-        {
-            IsActive = true,
-            Width = 32,
-            Height = 32,
-            Margin = new Thickness(0, 12, 0, 12)
+            Text = "Loading…",
+            Margin = new Thickness(0, 8, 0, 8)
         };
 
         var status = new TextBlock
@@ -63,7 +54,7 @@ internal static class AccountListDialog
             Visibility = Visibility.Collapsed
         };
 
-        var content = new StackPanel();
+        var content = new StackPanel { MinWidth = 280 };
         content.Children.Add(new TextBlock
         {
             Text = blocked
@@ -73,7 +64,7 @@ internal static class AccountListDialog
             Foreground = (Brush)Application.Current.Resources["SystemControlForegroundBaseMediumBrush"],
             Margin = new Thickness(0, 0, 0, 8)
         });
-        content.Children.Add(scroller);
+        content.Children.Add(list);
         content.Children.Add(progress);
         content.Children.Add(status);
         content.Children.Add(loadMore);
@@ -81,7 +72,7 @@ internal static class AccountListDialog
         var dialog = new ContentDialog
         {
             Title = blocked ? "Blocked accounts" : "Muted accounts",
-            Content = content,
+            Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             SecondaryButtonText = "Close"
         };
 
@@ -176,7 +167,6 @@ internal static class AccountListDialog
                 return;
 
             loadMore.Visibility = Visibility.Collapsed;
-            progress.IsActive = true;
             progress.Visibility = Visibility.Visible;
             SetStatus(null, false);
             try
@@ -212,18 +202,33 @@ internal static class AccountListDialog
             }
             finally
             {
-                progress.IsActive = false;
                 progress.Visibility = Visibility.Collapsed;
                 loadMore.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
             }
         }
 
-        loadMore.Click += async (_, _) => await LoadAsync();
-        dialog.Opened += async (_, _) => await LoadAsync();
+        loadMore.Click += async (_, _) => await SafeLoadAsync();
+
+        async Task SafeLoadAsync()
+        {
+            try
+            {
+                await LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                progress.Visibility = Visibility.Collapsed;
+                status.Text = "Something went wrong: " + ex.Message;
+                status.Visibility = Visibility.Visible;
+            }
+        }
 
         if (xamlRoot != null)
             dialog.XamlRoot = xamlRoot;
 
+        // Start loading straight away rather than waiting for Opened, which doesn't
+        // reliably fire for dialogs shown in secondary windows.
+        _ = SafeLoadAsync();
         await dialog.ShowAsync();
     }
 }
