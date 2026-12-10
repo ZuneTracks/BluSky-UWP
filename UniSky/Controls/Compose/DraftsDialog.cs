@@ -49,7 +49,11 @@ internal static class DraftsDialog
             Visibility = Visibility.Collapsed
         };
 
-        var content = new StackPanel { MinWidth = 280 };
+        var content = new StackPanel();
+        // Dialogs don't shrink to fit small windows on their own, which pushes the delete buttons off screen.
+        var windowWidth = xamlRoot?.Size.Width ?? Window.Current?.Bounds.Width ?? 0;
+        if (windowWidth > 0)
+            content.MaxWidth = Math.Max(200, windowWidth - 80);
         content.Children.Add(list);
         content.Children.Add(progress);
         content.Children.Add(status);

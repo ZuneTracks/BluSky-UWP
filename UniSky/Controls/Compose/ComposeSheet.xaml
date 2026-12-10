@@ -17,6 +17,7 @@
     xmlns:localControls="using:UniSky.Controls"
     xmlns:posts="using:UniSky.ViewModels.Posts"
     mc:Ignorable="d" d:DesignHeight="350" d:DesignWidth="480"
+    PreferredWindowSize="420,480"
     DataContext="{x:Bind ViewModel, Mode=OneWay}"
     PrimaryButtonCommand="{x:Bind ViewModel.PostCommand}"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.CanPost, Mode=OneWay}"
@@ -472,6 +473,10 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
+            <ScrollViewer HorizontalScrollMode="Auto"
+                          HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollMode="Disabled"
+                          VerticalScrollBarVisibility="Disabled">
             <StackPanel Margin="2,0,0,0"
                         VerticalAlignment="Stretch"
                         Orientation="Horizontal">
@@ -500,6 +505,7 @@
                         ToolTipService.ToolTip="Drafts"
                         AutomationProperties.Name="Drafts"/>
             </StackPanel>
+            </ScrollViewer>
 
             <toolkit:RadialProgressBar Grid.Column="1"
                                        Margin="8,6"
