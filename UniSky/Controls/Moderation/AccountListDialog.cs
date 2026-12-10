@@ -78,7 +78,7 @@ internal static class AccountListDialog
 
         void SetStatus(string text, bool error)
         {
-            status.Text = text;
+            status.Text = text ?? string.Empty;
             status.Foreground = (Brush)Application.Current.Resources[error
                 ? "SystemControlErrorTextForegroundBrush"
                 : "SystemControlForegroundBaseMediumBrush"];
