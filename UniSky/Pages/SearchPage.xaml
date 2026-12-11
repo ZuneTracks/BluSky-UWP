@@ -71,7 +71,9 @@
                                 Margin="4,0,0,0"
                                 Grid.Column="2"
                                 Grid.RowSpan="2"
-                                VerticalAlignment="Center">
+                                VerticalAlignment="Center"
+                                Visibility="{x:Bind IsNotMe, Mode=OneWay}"
+                                Command="{Binding FollowCommand}">
                             <TextBlock Text="{Binding FollowButtonText}" Margin="8,0"/>
                         </Button>
                     </Grid>

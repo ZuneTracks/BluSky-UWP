@@ -70,7 +70,11 @@ public partial class ProfileViewModel : ViewModelBase, IRoutable
     protected ATUri blockUri;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNotMe))]
     private bool isMe;
+
+    public bool IsNotMe
+        => !IsMe;
 
     public ObservableCollection<LabelViewModel> Labels { get; }
     public ModerationDecision ModDecision { get; private set; }

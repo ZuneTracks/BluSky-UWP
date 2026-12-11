@@ -44,7 +44,8 @@ sealed partial class App : Application
         _logger = ServiceContainer.Default.GetRequiredService<ILoggerFactory>()
             .CreateLogger<App>();
         _settings = ServiceContainer.Default.GetRequiredService<ITypedSettings>();
-        _ = DiagnosticLog.WriteAsync($"Application initialized. Version: {Package.Current.Id.Version}");
+        var version = Package.Current.Id.Version;
+        _ = DiagnosticLog.WriteAsync($"Application initialized. Version: {version.Major}.{version.Minor}.{version.Build}.{version.Revision}");
 
         if (_settings.RequestedColourScheme != ElementTheme.Default)
         {

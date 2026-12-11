@@ -180,8 +180,6 @@ public partial class ProfilePageViewModel : ProfileViewModel
         SelectedFeed = Feeds[0];
     }
 
-    public bool IsNotMe
-        => !IsMe;
 
     public string MuteText
         => IsMuted ? "Unmute account" : "Mute account";
