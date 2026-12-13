@@ -16,20 +16,22 @@ using Notification = FishyFlip.Lexicon.App.Bsky.Notification.Notification;
 namespace UniSky.Background;
 
 /// <summary>
-/// Cycles the most recent mentions, replies and quotes (the same set as the Mentions tab)
+/// Cycles the most recent mentions, replies, quotes and likes of your posts
 /// through the live tile. Live tiles only exist on Windows 10 and Windows 10 Mobile.
 /// </summary>
 internal sealed class MentionTileUpdater
 {
     private const string LastTileKey = "MentionTile_v1_LastCids";
-    private const int FetchLimit = 10;
+    private const int FetchLimit = 20;
     private const int MaxTiles = 5;
 
     private static readonly string[] HiddenLabels = ["!hide", "!takedown"];
 
     private readonly ISettingsService settings;
     private readonly ILogger logger;
-    private readonly List<(Notification Notification, SessionModel Session)> mentions = [];
+    private static readonly string[] TileReasons = [.. NotificationReasons.MentionsOnly, NotificationReasons.Like];
+
+    private readonly List<(Notification Notification, SessionModel Session, string Text)> mentions = [];
     private bool anyFetched;
 
     public MentionTileUpdater(ISettingsService settings, ILogger logger)
@@ -43,18 +45,29 @@ internal sealed class MentionTileUpdater
         try
         {
             var response = (await protocol.Notification
-                .ListNotificationsAsync(reasons: NotificationReasons.MentionsOnly.ToList(), limit: FetchLimit)
+                .ListNotificationsAsync(reasons: TileReasons.ToList(), limit: FetchLimit)
                 .ConfigureAwait(false))
                 .HandleResult();
 
-            foreach (var notification in response?.Notifications ?? [])
-            {
-                if (notification?.IndexedAt is null || notification.Cid is null || notification.Author is null)
-                    continue;
-                if (notification.Record is not Post || IsHidden(notification))
-                    continue;
+            var notifications = (response?.Notifications ?? [])
+                .Where(n => n?.IndexedAt is not null && n.Cid is not null && n.Author is not null && !IsHidden(n))
+                .ToList();
 
-                mentions.Add((notification, session));
+            // A like only points at the liked post, so fetch those posts for their text.
+            var likedPosts = await GetLikedPostTextsAsync(protocol, notifications).ConfigureAwait(false);
+
+            foreach (var notification in notifications)
+            {
+                if (notification.Reason == NotificationReasons.Like)
+                {
+                    if (notification.ReasonSubject is not null &&
+                        likedPosts.TryGetValue(notification.ReasonSubject.ToString(), out var likedText))
+                        mentions.Add((notification, session, likedText));
+                }
+                else if (notification.Record is Post post)
+                {
+                    mentions.Add((notification, session, post.Text));
+                }
             }
 
             anyFetched = true;
@@ -90,9 +103,9 @@ internal sealed class MentionTileUpdater
             // The queue shows the most recently added first, so add oldest first.
             for (var i = latest.Count - 1; i >= 0; i--)
             {
-                var (notification, session) = latest[i];
+                var (notification, session, text) = latest[i];
                 var xml = new XmlDocument();
-                xml.LoadXml(BuildTileXml(notification, showAccount ? session.Handle : null));
+                xml.LoadXml(BuildTileXml(notification, text, showAccount ? session.Handle : null));
 
                 var cid = notification.Cid.ToString();
                 updater.Update(new TileNotification(xml)
@@ -109,6 +122,37 @@ internal sealed class MentionTileUpdater
         }
     }
 
+    private async Task<Dictionary<string, string>> GetLikedPostTextsAsync(ATProtocol protocol, List<Notification> notifications)
+    {
+        var texts = new Dictionary<string, string>();
+        var uris = notifications
+            .Where(n => n.Reason == NotificationReasons.Like && NotificationTypes.IsPostSubject(n.ReasonSubject))
+            .Select(n => n.ReasonSubject)
+            .GroupBy(u => u.ToString())
+            .Select(g => g.First())
+            .Take(25)
+            .ToList();
+
+        if (uris.Count == 0)
+            return texts;
+
+        try
+        {
+            var result = (await protocol.Feed.GetPostsAsync(uris).ConfigureAwait(false)).HandleResult();
+            foreach (var post in result?.Posts ?? [])
+            {
+                if (post?.Uri is not null && post.Record is Post record)
+                    texts[post.Uri.ToString()] = record.Text;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to fetch liked posts for the live tile");
+        }
+
+        return texts;
+    }
+
     /// <summary>
     /// Puts the tile back to the plain logo, e.g. when nobody is signed in.
     /// </summary>
@@ -118,16 +162,17 @@ internal sealed class MentionTileUpdater
         settings.TryDelete(LastTileKey);
     }
 
-    private static string BuildTileXml(Notification notification, string accountHandle)
+    private static string BuildTileXml(Notification notification, string postText, string accountHandle)
     {
         var author = notification.Author;
         var handle = "@" + author.Handle;
         var name = Escape(!string.IsNullOrWhiteSpace(author.DisplayName) ? author.DisplayName : handle);
-        var text = Escape(((Post)notification.Record).Text?.Trim() ?? "");
+        var text = Escape(postText?.Trim() ?? "");
         var caption = Escape(notification.Reason switch
         {
             NotificationReasons.Reply => "replied",
             NotificationReasons.Quote => "quoted you",
+            NotificationReasons.Like => "liked your post",
             _ => "mentioned you",
         } + (string.IsNullOrEmpty(accountHandle) ? "" : " · @" + accountHandle));
 
