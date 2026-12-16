@@ -51,6 +51,15 @@ public sealed partial class ChatConversationViewModel : ObservableObject
 
     public bool HasUnreadMessages => UnreadCount > 0;
 
+    public void Update(ChatConversation conversation, bool isOpen)
+    {
+        Preview = conversation.LastMessage;
+        Timestamp = conversation.LastMessageAt?.ToLocalTime().ToString("g") ?? string.Empty;
+        IsMuted = conversation.IsMuted;
+        if (!isOpen)
+            UnreadCount = conversation.UnreadCount;
+    }
+
     public void UpdateLastMessage(ChatMessage message)
     {
         Preview = string.IsNullOrWhiteSpace(message.Text) && message.Embed is not null ? "Shared a post" : message.Text;

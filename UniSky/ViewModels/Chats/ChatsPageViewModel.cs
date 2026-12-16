@@ -602,6 +602,136 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Raised on the UI thread when polling appends new messages to the open conversation.
+    /// </summary>
+    public event EventHandler NewMessagesArrived;
+
+    /// <summary>
+    /// Picks up new messages in the open conversation without reloading it.
+    /// </summary>
+    public async Task PollMessagesAsync()
+    {
+        var conversation = SelectedConversation;
+        if (conversation is null || isFirstMessagesPage || !await messagesSemaphore.WaitAsync(0))
+            return;
+
+        try
+        {
+            var page = await chatService.FetchMessagesAsync(conversation.Id, null, 30).ConfigureAwait(false);
+            var currentUserDid = CurrentUserDid;
+            var fetched = page.Messages
+                .Where(message => !string.IsNullOrWhiteSpace(message.Id))
+                .GroupBy(message => message.Id)
+                .ToDictionary(group => group.Key, group => group.First());
+            var arrived = fetched.Values
+                .Where(message => !messageIds.Contains(message.Id))
+                .OrderBy(message => message.SentAt)
+                .ToList();
+
+            var fromOthers = false;
+            await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (SelectedConversation?.Id != conversation.Id)
+                    return;
+
+                foreach (var existing in Messages)
+                {
+                    if (existing.Id is not null && fetched.TryGetValue(existing.Id, out var latest))
+                        existing.UpdateReactions(latest.Reactions);
+                }
+
+                var added = 0;
+                foreach (var message in arrived)
+                {
+                    if (!messageIds.Add(message.Id))
+                        continue;
+
+                    Messages.Add(new ChatMessageViewModel(message, currentUserDid, conversation));
+                    fromOthers |= !string.Equals(message.SenderDid, currentUserDid, StringComparison.Ordinal);
+                    added++;
+                }
+
+                if (added == 0)
+                    return;
+
+                conversation.UpdateLastMessage(arrived[arrived.Count - 1]);
+                IsMessagesEmpty = false;
+                NewMessagesArrived?.Invoke(this, EventArgs.Empty);
+            });
+
+            if (fromOthers)
+                await MarkConversationReadAsync(conversation).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Failed to poll messages for conversation {ConversationId}", conversation.Id);
+        }
+        finally
+        {
+            messagesSemaphore.Release();
+        }
+    }
+
+    /// <summary>
+    /// Updates previews, unread counts and order of the first page of conversations in place.
+    /// </summary>
+    public async Task PollConversationsAsync()
+    {
+        if (Volatile.Read(ref loaded) == 0 || !await conversationsSemaphore.WaitAsync(0))
+            return;
+
+        try
+        {
+            var requests = ShowRequests;
+            var page = requests
+                ? await chatService.FetchRequestsAsync(null, PageSize).ConfigureAwait(false)
+                : await chatService.FetchConversationsAsync(null, PageSize).ConfigureAwait(false);
+
+            await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (ShowRequests != requests)
+                    return;
+
+                var index = 0;
+                foreach (var conversation in page.Conversations)
+                {
+                    if (string.IsNullOrWhiteSpace(conversation.Id))
+                        continue;
+
+                    var existing = Conversations.FirstOrDefault(item => item.Id == conversation.Id);
+                    if (existing is null)
+                    {
+                        if (!conversationIds.Add(conversation.Id))
+                            continue;
+                        Conversations.Insert(Math.Min(index, Conversations.Count), new ChatConversationViewModel(conversation));
+                    }
+                    else
+                    {
+                        existing.Update(conversation, isOpen: SelectedConversation?.Id == existing.Id);
+                        var current = Conversations.IndexOf(existing);
+                        if (current != index && index < Conversations.Count)
+                            Conversations.Move(current, index);
+                    }
+
+                    index++;
+                }
+
+                IsConversationListEmpty = Conversations.Count == 0;
+            });
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Failed to poll conversations");
+        }
+        finally
+        {
+            conversationsSemaphore.Release();
+        }
+
+        _ = UpdateRequestCountAsync();
+    }
+
     private string CurrentUserDid => protocolService.Protocol.Session?.Did?.ToString();
 
     private void ClearError()

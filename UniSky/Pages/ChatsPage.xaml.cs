@@ -23,6 +23,10 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
 {
     // measured against the page rather than the window so the navigation pane doesn't skew it
     private const double WideLayoutMinimumWidth = 720;
+    private const int ConversationPollEveryTicks = 3;
+
+    private readonly DispatcherTimer pollTimer = new() { Interval = System.TimeSpan.FromSeconds(5) };
+    private int pollTicks;
 
     public ChatsPageViewModel ViewModel
     {
@@ -37,6 +41,39 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
     {
         InitializeComponent();
         SizeChanged += OnSizeChanged;
+        pollTimer.Tick += PollTimer_Tick;
+    }
+
+    private async void PollTimer_Tick(object sender, object e)
+    {
+        if (ViewModel is null || !Window.Current.Visible)
+            return;
+
+        try
+        {
+            await ViewModel.PollMessagesAsync();
+
+            if (++pollTicks % ConversationPollEveryTicks == 0)
+            {
+                await ViewModel.PollConversationsAsync();
+
+                // reordering the list can drop the highlighted conversation
+                if (ViewModel.SelectedConversation is { } selected &&
+                    ConversationsList.SelectedItem != selected &&
+                    ViewModel.Conversations.Contains(selected))
+                    ConversationsList.SelectedItem = selected;
+            }
+        }
+        catch (System.Exception exception)
+        {
+            await DiagnosticLog.WriteExceptionAsync("Chats auto-refresh failed", exception);
+        }
+    }
+
+    private void OnNewMessagesArrived(object sender, System.EventArgs e)
+    {
+        if (MessagesList.Items.Count > 0)
+            MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -53,12 +90,19 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
 
         UpdateChatLayout();
         _ = LoadChatsAsync();
+
+        ViewModel.NewMessagesArrived -= OnNewMessagesArrived;
+        ViewModel.NewMessagesArrived += OnNewMessagesArrived;
+        pollTimer.Start();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
         ServiceContainer.Scoped.GetRequiredService<ISafeAreaService>().SafeAreaUpdated -= OnSafeAreaUpdated;
+        pollTimer.Stop();
+        if (ViewModel != null)
+            ViewModel.NewMessagesArrived -= OnNewMessagesArrived;
     }
 
     public void ScrollToTop()
