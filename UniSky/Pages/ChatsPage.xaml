@@ -399,6 +399,11 @@
                                   ItemTemplateSelector="{StaticResource ChatMessageTemplateSelector}"
                                   SelectionMode="None"
                                   automation:AutomationProperties.Name="Messages">
+                            <ListView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView"/>
+                                </ItemsPanelTemplate>
+                            </ListView.ItemsPanel>
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

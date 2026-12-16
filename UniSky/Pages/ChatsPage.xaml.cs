@@ -71,9 +71,22 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
     }
 
     private void OnNewMessagesArrived(object sender, System.EventArgs e)
+        => ScrollToLatestMessage();
+
+    private void ScrollToLatestMessage()
     {
-        if (MessagesList.Items.Count > 0)
-            MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
+        if (MessagesList is null || MessagesList.Items.Count == 0)
+            return;
+
+        MessagesList.UpdateLayout();
+        MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1], ScrollIntoViewAlignment.Leading);
+
+        // item heights vary, so the first jump can land short until the last items are measured
+        _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () =>
+        {
+            if (MessagesList.Items.Count > 0)
+                MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1], ScrollIntoViewAlignment.Leading);
+        });
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -94,6 +107,9 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
         ViewModel.NewMessagesArrived -= OnNewMessagesArrived;
         ViewModel.NewMessagesArrived += OnNewMessagesArrived;
         pollTimer.Start();
+
+        if (ViewModel.SelectedConversation != null)
+            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, ScrollToLatestMessage);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
