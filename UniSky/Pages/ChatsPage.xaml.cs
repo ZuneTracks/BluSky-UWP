@@ -1,5 +1,6 @@
 ﻿using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Toolkit.Uwp.UI.Extensions;
 using UniSky.Controls.Lists;
 using UniSky.Controls.Moderation;
 using UniSky.Navigation;
@@ -70,11 +71,47 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
         }
     }
 
+    private const double NearBottomThreshold = 48;
+    private ScrollViewer messagesScroller;
+
+    private void MessagesList_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (messagesScroller != null)
+            return;
+
+        messagesScroller = MessagesList.FindDescendant<ScrollViewer>();
+        if (messagesScroller != null)
+            messagesScroller.ViewChanged += MessagesScroller_ViewChanged;
+    }
+
+    private bool IsNearBottom
+        => messagesScroller is null ||
+           messagesScroller.VerticalOffset >= messagesScroller.ScrollableHeight - NearBottomThreshold;
+
+    private void MessagesScroller_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (NewMessagesButton.Visibility == Visibility.Visible && IsNearBottom)
+            NewMessagesButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnConversationShown(object sender, System.EventArgs e)
+        => ScrollToLatestMessage();
+
     private void OnNewMessagesArrived(object sender, System.EventArgs e)
+    {
+        // the new message hasn't been laid out yet, so this measures where the reader was before it
+        if (IsNearBottom)
+            ScrollToLatestMessage();
+        else
+            NewMessagesButton.Visibility = Visibility.Visible;
+    }
+
+    private void NewMessagesButton_Click(object sender, RoutedEventArgs e)
         => ScrollToLatestMessage();
 
     private void ScrollToLatestMessage()
     {
+        NewMessagesButton.Visibility = Visibility.Collapsed;
         if (MessagesList is null || MessagesList.Items.Count == 0)
             return;
 
@@ -106,6 +143,8 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
 
         ViewModel.NewMessagesArrived -= OnNewMessagesArrived;
         ViewModel.NewMessagesArrived += OnNewMessagesArrived;
+        ViewModel.ConversationShown -= OnConversationShown;
+        ViewModel.ConversationShown += OnConversationShown;
         pollTimer.Start();
 
         if (ViewModel.SelectedConversation != null)
@@ -118,7 +157,10 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
         ServiceContainer.Scoped.GetRequiredService<ISafeAreaService>().SafeAreaUpdated -= OnSafeAreaUpdated;
         pollTimer.Stop();
         if (ViewModel != null)
+        {
             ViewModel.NewMessagesArrived -= OnNewMessagesArrived;
+            ViewModel.ConversationShown -= OnConversationShown;
+        }
     }
 
     public void ScrollToTop()
@@ -139,6 +181,7 @@ public sealed partial class ChatsPage : Page, IScrollToTop, IRefreshOnShow
     {
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is ChatConversationViewModel conversation)
         {
+            NewMessagesButton.Visibility = Visibility.Collapsed;
             var selection = ViewModel.SelectConversationAsync(conversation);
             UpdateChatLayout();
             await selection;

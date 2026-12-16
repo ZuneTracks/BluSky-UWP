@@ -402,6 +402,8 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
 
                 if (messageIds.Add(message.Id))
                     Messages.Add(message);
+                IsMessagesEmpty = false;
+                ConversationShown?.Invoke(this, EventArgs.Empty);
 
                 conversation.UpdateLastMessage(sent);
                 if (conversation.IsRequest)
@@ -576,7 +578,7 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
 
             IsMessagesEmpty = Messages.Count == 0;
             if (openingConversation && Messages.Count > 0)
-                await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => NewMessagesArrived?.Invoke(this, EventArgs.Empty));
+                await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => ConversationShown?.Invoke(this, EventArgs.Empty));
 
             if (conversation.UnreadCount > 0)
                 await MarkConversationReadAsync(conversation).ConfigureAwait(false);
@@ -607,7 +609,12 @@ public sealed partial class ChatsPageViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Raised on the UI thread when a conversation opens or polling appends new messages, so the page can show the latest.
+    /// Raised on the UI thread when a conversation opens or you send a message, so the page jumps to the latest.
+    /// </summary>
+    public event EventHandler ConversationShown;
+
+    /// <summary>
+    /// Raised on the UI thread when polling appends someone's new messages to the open conversation.
     /// </summary>
     public event EventHandler NewMessagesArrived;
 
